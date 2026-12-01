@@ -32,7 +32,12 @@ class NotificationService
      *
      * @return bool true si el DM se entregó, false en caso contrario.
      */
-    public function sendDirectMessage(string $discordUserId, string $message): bool
+    public function sendDirectMessage(
+        string $discordUserId,
+        string $message,
+        bool $disableMentions = false,
+        ?string $attachmentPath = null
+    ): bool
     {
         if (empty($this->botToken)) {
             Log::warning('NotificationService: bot_token no configurado, DM no enviado.', [
@@ -42,6 +47,30 @@ class NotificationService
         }
 
         try {
+            $attachmentContent = null;
+            $attachmentMimeType = null;
+            $attachmentName = null;
+
+            if ($attachmentPath !== null) {
+                if (! is_file($attachmentPath)) {
+                    Log::warning('NotificationService: archivo adjunto no encontrado, DM no enviado.', [
+                        'discord_user_id' => $discordUserId,
+                    ]);
+                    return false;
+                }
+
+                $attachmentContent = file_get_contents($attachmentPath);
+                $attachmentMimeType = mime_content_type($attachmentPath);
+                $attachmentName = basename($attachmentPath);
+
+                if ($attachmentContent === false || ! is_string($attachmentMimeType) || ! str_starts_with($attachmentMimeType, 'image/')) {
+                    Log::warning('NotificationService: archivo adjunto no válido, DM no enviado.', [
+                        'discord_user_id' => $discordUserId,
+                    ]);
+                    return false;
+                }
+            }
+
             // ---------------------------------------------------------
             // 1. Crear (u obtener) el canal DM con el usuario
             // ---------------------------------------------------------
@@ -72,11 +101,29 @@ class NotificationService
             // ---------------------------------------------------------
             // 2. Enviar el mensaje al canal DM
             // ---------------------------------------------------------
-            $messageResponse = Http::withToken($this->botToken, 'Bot')
-                ->timeout($this->timeout)
-                ->post("{$this->apiBase}/channels/{$channelId}/messages", [
-                    'content' => $message,
-                ]);
+            $payload = ['content' => $message];
+            if ($disableMentions) {
+                $payload['allowed_mentions'] = ['parse' => []];
+            }
+
+            $request = Http::withToken($this->botToken, 'Bot')
+                ->timeout($this->timeout);
+
+            if ($attachmentContent !== null && $attachmentName !== null && $attachmentMimeType !== null) {
+                $payload['attachments'] = [
+                    ['id' => 0, 'filename' => $attachmentName],
+                ];
+
+                $messageResponse = $request
+                    ->attach('files[0]', $attachmentContent, $attachmentName, [
+                        'Content-Type' => $attachmentMimeType,
+                    ])
+                    ->post("{$this->apiBase}/channels/{$channelId}/messages", [
+                        'payload_json' => json_encode($payload, JSON_THROW_ON_ERROR),
+                    ]);
+            } else {
+                $messageResponse = $request->post("{$this->apiBase}/channels/{$channelId}/messages", $payload);
+            }
 
             if (!$messageResponse->successful()) {
                 Log::warning('NotificationService: no se pudo enviar el DM.', [

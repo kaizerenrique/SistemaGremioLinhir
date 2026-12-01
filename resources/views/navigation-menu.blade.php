@@ -143,11 +143,11 @@
                         <!-- ============================================ -->
                         <!-- ADMINISTRACIÓN                                -->
                         <!-- ============================================ -->
-                        @if (auth()->user()->canAny(['manage_tasks', 'Ver Usuarios', 'Ver Roles y Permisos', 'Ver Discord']))
+                        @if (auth()->user()->canAny(['manage_tasks', 'Ver Usuarios', 'Ver Roles y Permisos', 'Ver Discord']) || auth()->user()->hasRole('Administrador'))
                             <div class="relative" x-data="{ open: false }" @click.away="open = false">
                                 <button type="button" @click="open = !open"
                                     class="inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium leading-5
-                                               {{ request()->routeIs('tasks.*', 'usuarios', 'roles', 'discord.*') ? 'border-primary text-content-light' : 'text-content-light/70 hover:text-content-light hover:border-primary' }}
+                                               {{ request()->routeIs('tasks.*', 'usuarios', 'roles', 'discord.*', 'events.*') ? 'border-primary text-content-light' : 'text-content-light/70 hover:text-content-light hover:border-primary' }}
                                                focus:outline-none transition duration-150 ease-in-out">
                                     Admin
                                     <svg class="ms-1 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none"
@@ -179,6 +179,10 @@
                                         <x-dropdown-link
                                             href="{{ route('discord.index') }}">{{ __('Discord server') }}</x-dropdown-link>
                                     @endcan
+                                    @role('Administrador')
+                                        <x-dropdown-link
+                                            href="{{ route('events.index') }}">{{ __('Módulo de eventos') }}</x-dropdown-link>
+                                    @endrole
 
                                     @can('manage_alliances')
                                         <x-dropdown-link href="{{ route('aliados.index') }}">
@@ -434,7 +438,7 @@
                 {{-- =========================================== --}}
                 {{-- ADMINISTRACIÓN                               --}}
                 {{-- =========================================== --}}
-                @if (auth()->user()->canAny(['manage_tasks', 'Ver Usuarios', 'Ver Roles y Permisos', 'Ver Discord']))
+                @if (auth()->user()->canAny(['manage_tasks', 'Ver Usuarios', 'Ver Roles y Permisos', 'Ver Discord']) || auth()->user()->hasRole('Administrador'))
                     <div>
                         <button type="button" @click="openSection = openSection === 'admin' ? null : 'admin'"
                             class="w-full flex items-center justify-between ps-3 pe-4 py-2 border-l-4 border-transparent text-base font-medium text-content-light/80 hover:text-content-light hover:bg-base-300 focus:outline-none transition">
@@ -467,6 +471,11 @@
                                     {{ __('Discord server') }}
                                 </x-responsive-nav-link>
                             @endcan
+                            @role('Administrador')
+                                <x-responsive-nav-link href="{{ route('events.index') }}" :active="request()->routeIs('events.*')">
+                                    {{ __('Módulo de eventos') }}
+                                </x-responsive-nav-link>
+                            @endrole
 
                             @can('Ver Usuarios')
                                 <x-responsive-nav-link href="{{ route('admin.dashboard') }}" :active="request()->routeIs('admin.dashboard')">

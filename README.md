@@ -87,7 +87,9 @@ Panel central para oficiales con KPIs en tiempo real:
 *   **Estilos**: Tailwind CSS 3.
 *   **Permisos**: Spatie Laravel-Permission.
 *   **HTTP Client**: GuzzleHttp para consumir APIs externas (Albion, Discord).
-*   **Colas (Queues)**: Procesamiento asíncrono para batallas (`ProcessBattle`) y recordatorios de CTAs.
+*   **Colas (Queues)**: Procesamiento asíncrono para batallas (`ProcessBattle`), recordatorios de CTAs y envíos de eventos. En producción, mantén un worker de Laravel activo (`php artisan queue:work`).
+*   **Módulo de eventos**: El bot requiere `DISCORD_BOT_TOKEN`, acceso para listar miembros (`Server Members Intent`) y permiso para enviar DMs. La selección busca en todos los miembros humanos del servidor, incluso quienes no están registrados en la web; el apodo de Discord propone el nombre del personaje y el administrador puede editarlo. Se agrega una descripción de hasta 1.400 caracteres y una imagen privada por participante (JPG, PNG o WebP, hasta 5 MB); cada persona recibe la imagen de su propio cofre junto al nombre de su amigo secreto. Al finalizar se genera un enlace privado individual para cada resultado, visible para el administrador y válido para compartir con el participante. Cada enlace funciona como credencial: quien lo tenga puede ver solo ese resultado. Vincular Discord a la cuenta administradora es opcional para enviar a participantes, pero necesario para recibir el resumen por DM. Los fallos quedan registrados para reintentar sin volver a sortear.
+*   **Borrado de eventos**: Los administradores pueden eliminar manualmente eventos de cualquier estado, excepto mientras se envían DMs o el resumen administrativo. El borrado elimina las asignaciones, invalida sus enlaces privados y elimina las imágenes de cofres que ya no estén asociadas a otro evento; requiere confirmación.
 *   **IA (Opcional)**: Integración con Ollama (LLaMA3) para asistente interno.
 
 ---
