@@ -144,7 +144,7 @@
                     <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
                         @foreach($weapons as $index => $weapon)
                             <div class="flex gap-2 items-center bg-base-200/40 rounded px-2 py-1.5"
-                                 wire:key="weapon-{{ $index }}">
+                                 wire:key="{{ $weapon['key'] ?? 'weapon-' . $index }}">
 
                                 {{-- Preview del icono --}}
                                 <div class="w-10 h-10 flex items-center justify-center rounded

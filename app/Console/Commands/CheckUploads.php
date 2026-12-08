@@ -32,6 +32,7 @@ class CheckUploads extends Command
 
         // ===== 1. Límites PHP =====
         $this->line('<fg=cyan;options=bold>1. Límites PHP</>');
+        $this->line('   SAPI                  : '.PHP_SAPI);
         $uploadMax = $this->parseIniSize(ini_get('upload_max_filesize'));
         $postMax   = $this->parseIniSize(ini_get('post_max_size'));
         $memory    = $this->parseIniSize(ini_get('memory_limit'));
@@ -53,6 +54,9 @@ class CheckUploads extends Command
             $allOk = false;
         }
         $this->line("   → Límite efectivo: <fg=yellow>{$this->fmt($effective)}</>");
+        if (PHP_SAPI === 'cli') {
+            $this->warn('   Estos valores son del PHP CLI y pueden diferir de PHP-FPM, que procesa las solicitudes de Nginx.');
+        }
         $this->newLine();
 
         // ===== 2. Extensiones PHP =====

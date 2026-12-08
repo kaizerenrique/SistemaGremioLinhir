@@ -93,6 +93,7 @@ class CreateCta extends Component
     {
         $compositions = Composition::where('active', true)->orderBy('name')->get(['id', 'name']);
         $compositionActiva = $this->composition_id ? Composition::with('weapons')->find($this->composition_id) : null;
+        $compositionActiva?->setRelation('weapons', $compositionActiva->uniqueActiveWeapons());
 
         $personajes = Personaje::where('miembro', true)->whereNotNull('discord_user_id')->orderBy('Name')->get(['id', 'Name', 'discord_user_id']);
         $search = trim($this->search);
@@ -114,7 +115,7 @@ class CreateCta extends Component
         $comp = Composition::with('weapons')->find($this->composition_id);
         if (!$comp) return;
 
-        foreach ($comp->weapons as $w) {
+        foreach ($comp->uniqueActiveWeapons() as $w) {
             $this->assignments[$w->id] = null;
         }
     }

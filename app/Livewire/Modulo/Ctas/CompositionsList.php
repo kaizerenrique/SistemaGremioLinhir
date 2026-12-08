@@ -6,6 +6,7 @@ use Livewire\Component;
 use App\Models\Composition;
 use App\Models\CompositionWeapon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\WithPagination;
 use App\Traits\DiscordComan;
 
@@ -43,7 +44,7 @@ class CompositionsList extends Component
      * Lista de armas en el formulario.
      * Cada item: ['name' => string, 'icon' => string]
      */
-    public $weapons = [['name' => '', 'icon' => '']];
+    public $weapons = [['name' => '', 'icon' => '', 'key' => 'new-initial']];
 
     // ------------------------------------------------------------------ //
     //                     Propiedades del emoji picker                   //
@@ -119,6 +120,10 @@ class CompositionsList extends Component
             ->where('name', 'like', "%{$this->buscar}%")
             ->orderBy('name')
             ->paginate(10);
+
+        $compositions->getCollection()->each(function (Composition $composition): void {
+            $composition->setRelation('weapons', $composition->uniqueActiveWeapons());
+        });
 
         return view('livewire.modulo.ctas.compositions-list', [
             'compositions' => $compositions,
@@ -210,7 +215,8 @@ class CompositionsList extends Component
         $this->compositionId = $comp->id;
         $this->name          = $comp->name;
         $this->description   = $comp->description ?? '';
-        $this->weapons       = $comp->weapons->map(fn($w) => [
+        $this->weapons       = $comp->uniqueActiveWeapons()->map(fn($w) => [
+            'key'  => 'weapon-' . $w->id,
             'name' => $w->weapon_name,
             'icon' => $w->weapon_icon ?? '',
         ])->toArray();
@@ -226,7 +232,7 @@ class CompositionsList extends Component
      */
     public function addWeaponRow(): void
     {
-        $this->weapons[] = ['name' => '', 'icon' => ''];
+        $this->weapons[] = ['name' => '', 'icon' => '', 'key' => 'new-' . Str::uuid()];
     }
 
     /**
@@ -238,7 +244,7 @@ class CompositionsList extends Component
         $this->weapons = array_values($this->weapons);
 
         if (empty($this->weapons)) {
-            $this->weapons = [['name' => '', 'icon' => '']];
+            $this->weapons = [['name' => '', 'icon' => '', 'key' => 'new-' . Str::uuid()]];
         }
     }
 
@@ -257,6 +263,10 @@ class CompositionsList extends Component
     public function save(): void
     {
         $this->validate();
+
+        if (!$this->validateUniqueWeaponNames()) {
+            return;
+        }
 
         DB::transaction(function () {
             if ($this->editing) {
@@ -311,24 +321,29 @@ class CompositionsList extends Component
      */
     private function syncWeapons(Composition $comp): void
     {
-        $existentes = $comp->allWeapons()
+        $activeWeapons = $comp->allWeapons()
             ->where('active', true)
-            ->get()
-            ->keyBy(fn($w) => mb_strtolower(trim($w->weapon_name)));
+            ->get();
+        $existingGroups = $activeWeapons
+            ->groupBy(fn ($weapon) => mb_strtolower(trim($weapon->weapon_name)));
+        $existingWeapons = $comp
+            ->uniqueActiveWeapons($activeWeapons)
+            ->keyBy(fn ($weapon) => mb_strtolower(trim($weapon->weapon_name)));
+        $submittedNames = [];
 
         foreach ($this->weapons as $i => $w) {
             $nombre = trim($w['name']);
             $key    = mb_strtolower($nombre);
+            $submittedNames[$key] = true;
 
-            if ($existentes->has($key)) {
+            if ($existingWeapons->has($key)) {
                 // Arma existente con el mismo nombre → actualizar en su lugar
-                $arma = $existentes->get($key);
+                $arma = $existingWeapons->get($key);
                 $arma->update([
                     'weapon_name' => $nombre,
                     'weapon_icon' => $w['icon'] ?: null,
                     'sort_order'  => $i,
                 ]);
-                $existentes->forget($key);
             } else {
                 // Arma nueva → crear
                 CompositionWeapon::create([
@@ -341,20 +356,47 @@ class CompositionsList extends Component
             }
         }
 
-        // Las que quedan en $existentes fueron retiradas del form
-        foreach ($existentes as $arma) {
-            $estaReferenciada = DB::table('cta_participants')
-                ->where('composition_weapon_id', $arma->id)
-                ->exists();
+        foreach ($existingGroups as $key => $weapons) {
+            if (isset($submittedNames[$key])) {
+                continue;
+            }
 
-            if ($estaReferenciada) {
-                // Se retira lógicamente para no romper el histórico
-                $arma->update(['active' => false]);
-            } else {
-                // Segura de eliminar
-                $arma->delete();
+            foreach ($weapons as $arma) {
+                $estaReferenciada = DB::table('cta_participants')
+                    ->where('composition_weapon_id', $arma->id)
+                    ->exists();
+
+                if ($estaReferenciada) {
+                    // Se retira lógicamente para no romper el histórico
+                    $arma->update(['active' => false]);
+                } else {
+                    // Segura de eliminar
+                    $arma->delete();
+                }
             }
         }
+    }
+
+    private function validateUniqueWeaponNames(): bool
+    {
+        $seen = [];
+
+        foreach ($this->weapons as $index => $weapon) {
+            $key = mb_strtolower(trim($weapon['name']));
+
+            if (isset($seen[$key])) {
+                $this->addError(
+                    "weapons.{$index}.name",
+                    'No puedes repetir el nombre de un rol en la composición.'
+                );
+
+                return false;
+            }
+
+            $seen[$key] = true;
+        }
+
+        return true;
     }
 
     // ================================================================== //
@@ -403,7 +445,7 @@ class CompositionsList extends Component
         $this->compositionId = null;
         $this->name          = '';
         $this->description   = '';
-        $this->weapons       = [['name' => '', 'icon' => '']];
+        $this->weapons       = [['name' => '', 'icon' => '', 'key' => 'new-' . Str::uuid()]];
         $this->editing       = false;
         $this->resetValidation();
     }
