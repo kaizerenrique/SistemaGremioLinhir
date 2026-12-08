@@ -36,6 +36,7 @@ class JetstreamServiceProvider extends ServiceProvider
         Jetstream::permissions([
             'create',
             'read',
+            'write',
             'update',
             'delete',
         ]);

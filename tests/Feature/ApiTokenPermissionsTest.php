@@ -42,4 +42,26 @@ class ApiTokenPermissionsTest extends TestCase
         $this->assertFalse($user->fresh()->tokens->first()->can('read'));
         $this->assertFalse($user->fresh()->tokens->first()->can('missing-permission'));
     }
+
+    public function test_api_tokens_can_be_granted_the_bot_write_ability(): void
+    {
+        if (! Features::hasApiFeatures()) {
+            $this->markTestSkipped('API support is not enabled.');
+        }
+
+        $this->actingAs($user = User::factory()->withPersonalTeam()->create());
+
+        $token = $user->tokens()->create([
+            'name' => 'Bot Token',
+            'token' => Str::random(40),
+            'abilities' => ['read'],
+        ]);
+
+        Livewire::test(ApiTokenManager::class)
+            ->set(['managingPermissionsFor' => $token])
+            ->set(['updateApiTokenForm' => ['permissions' => ['read', 'write']]])
+            ->call('updateApiToken');
+
+        $this->assertTrue($user->fresh()->tokens->first()->can('write'));
+    }
 }

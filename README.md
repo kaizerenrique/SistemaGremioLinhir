@@ -97,6 +97,9 @@ Además de las abilities del token, la cuenta web propietaria del token debe ten
 para crear, editar o desactivar tareas; `review_reports` para revisar reportes; y `manage_points`
 para consultar historiales o modificar puntos. Las aprobaciones y ajustes manuales también validan
 que el usuario de Discord indicado esté vinculado a una cuenta web con el permiso correspondiente.
+Para registrar personajes, el token debe tener la ability `write`; actívala en la gestión de tokens
+API de la web. Si un token ya existía, actualiza sus permisos para incluir `write` (y `read` para
+consultas); no es necesario volver a vincular la cuenta de Discord.
 
 ### ⚔️ API y módulo de reequipos
 
