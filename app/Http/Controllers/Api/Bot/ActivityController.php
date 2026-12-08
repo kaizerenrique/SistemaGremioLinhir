@@ -51,6 +51,7 @@ class ActivityController extends Controller
             'liquid_silver'                   => 'required|integer|min:0',
             'items_value'                     => 'integer|min:0',
             'pro_guild'                       => 'boolean',
+            'loot_type'                       => 'nullable|in:full_split,taxed_split,pro_guild',
             'participants'                    => 'array',
             'participants.*.discord_user_id'  => 'required_with:participants|string',
             'participants.*.name'             => 'required_with:participants|string',
