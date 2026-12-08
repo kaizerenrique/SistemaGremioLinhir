@@ -39,65 +39,64 @@ Route::middleware('auth:sanctum')->group(function () {
 | Consumida por: Linhir Assistant Bot y futuros bots del sistema.
 |
 | - /api/bot/* se reserva para comandos de bots.
-| - Requiere ability "read" para endpoints de consulta.
-| - Añadir "ability:create" / "ability:update" / "ability:delete"
-|   conforme se implementen comandos de mutación (bot de tareas).
+| - Las consultas requieren la ability "read".
+| - Las operaciones que modifican datos requieren la ability "write".
 |--------------------------------------------------------------------------
 */
 
-Route::prefix('bot')->middleware(['auth:sanctum', 'ability:read'])->group(function () {
-    Route::get('/horario', [ApisController::class, 'horario']);
-    Route::get('/oro',     [ApisController::class, 'valordeloro']);
+Route::prefix('bot')->middleware('auth:sanctum')->group(function () {
+    Route::middleware('ability:read')->group(function () {
+        Route::get('/horario', [ApisController::class, 'horario']);
+        Route::get('/oro', [ApisController::class, 'valordeloro']);
+        Route::get('/members', [IdentityController::class, 'listMembers']);
+        Route::post('/search-character', [IdentityController::class, 'searchCharacter']);
+        Route::get('/members/{discord_user_id}/balance', [IdentityController::class, 'balance']);
+        Route::get('/allied-guilds', [IdentityController::class, 'alliedGuilds']);
 
-    Route::post('/register-character', [IdentityController::class, 'registerCharacter']);
-    Route::post('/sync-registration',  [IdentityController::class, 'syncRegistration']);
-    Route::get('/members',             [IdentityController::class, 'listMembers']);
-    Route::post('/search-character', [IdentityController::class, 'searchCharacter']);
-    Route::get('/members/{discord_user_id}/balance', [IdentityController::class, 'balance']);
+        Route::get('/ctas/active', [CtaController::class, 'active']);
+        Route::get('/ctas/pending-reminders', [CtaController::class, 'pendingReminders']);
+        Route::get('/ctas/pending-announcements', [CtaController::class, 'pendingAnnouncements']);
+        Route::get('/ctas', [CtaController::class, 'index']);
+        Route::get('/ctas/pending-payment', [CtaController::class, 'pendingPayment']);
+        Route::get('/ctas/voice-channels', [CtaController::class, 'voiceChannels']);
+        Route::get('/ctas/{id}', [CtaController::class, 'show']);
 
-    Route::get('/allied-guilds', [IdentityController::class, 'alliedGuilds']);
+        Route::get('/compositions', [CompositionController::class, 'index']);
 
-        // CTAs
-    Route::get ('/ctas/active',             [CtaController::class, 'active']);
-    Route::get ('/ctas/pending-reminders',  [CtaController::class, 'pendingReminders']);
-    Route::get ('/ctas/pending-announcements', [CtaController::class, 'pendingAnnouncements']);
-    Route::get ('/ctas',                    [CtaController::class, 'index']);
-    Route::get ('/ctas/pending-payment',    [CtaController::class, 'pendingPayment']);
-    Route::get ('/ctas/voice-channels',      [CtaController::class, 'voiceChannels']);
-    Route::post('/ctas/{id}/clear-voice-channel', [CtaController::class, 'clearVoiceChannel']);
-    Route::get ('/ctas/{id}',               [CtaController::class, 'show']);
-    Route::post('/ctas',                    [CtaController::class, 'store']);
-    Route::post('/ctas/{id}/join',          [CtaController::class, 'join']);
-    Route::post('/ctas/{id}/absent',        [CtaController::class, 'absent']);
-    Route::post('/ctas/{id}/cancel',        [CtaController::class, 'cancel']);
-    Route::post('/ctas/{id}/reminder-sent', [CtaController::class, 'markReminderSent']);
-    Route::post('/ctas/{id}/mark-announced', [CtaController::class, 'markAnnounced']);
-    Route::post('/ctas/{id}/voice-channel',  [CtaController::class, 'updateVoiceChannel']);
-    Route::post('/ctas/{id}/voice-time',    [CtaController::class, 'addVoiceTime']);
-    Route::post('/ctas/{id}/announce', [CtaController::class, 'updateAnnounceTime']);
+        Route::get('/activities/{id}', [ActivityController::class, 'show']);
+        Route::get('/activities', [ActivityController::class, 'index']);
 
-    // Composiciones
-    Route::get   ('/compositions',           [CompositionController::class, 'index']);
-    Route::post  ('/compositions',           [CompositionController::class, 'store']);
-    Route::delete('/compositions/{id}',      [CompositionController::class, 'destroy']);
+        Route::get('/guild-balance', [GuildBankController::class, 'balance']);
+        Route::get('/withdrawals/pending', [WithdrawalController::class, 'pending']);
+        Route::get('/withdrawals/mine', [WithdrawalController::class, 'mine']);
+        Route::get('/guild-transactions', [GuildBankController::class, 'index']);
+    });
 
-    // Actividades
-    Route::post('/activities',               [ActivityController::class, 'store']);
-    Route::get ('/activities/{id}',          [ActivityController::class, 'show']);
-    Route::get('/activities',                [ActivityController::class, 'index']);
+    Route::middleware('ability:write')->group(function () {
+        Route::post('/register-character', [IdentityController::class, 'registerCharacter']);
+        Route::post('/sync-registration', [IdentityController::class, 'syncRegistration']);
 
-    // Cuenta gremial
-    Route::get ('/guild-balance',            [GuildBankController::class, 'balance']);
-    Route::post('/guild-transactions',       [GuildBankController::class, 'store']);
+        Route::post('/ctas/{id}/clear-voice-channel', [CtaController::class, 'clearVoiceChannel']);
+        Route::post('/ctas', [CtaController::class, 'store']);
+        Route::post('/ctas/{id}/join', [CtaController::class, 'join']);
+        Route::post('/ctas/{id}/absent', [CtaController::class, 'absent']);
+        Route::post('/ctas/{id}/cancel', [CtaController::class, 'cancel']);
+        Route::post('/ctas/{id}/reminder-sent', [CtaController::class, 'markReminderSent']);
+        Route::post('/ctas/{id}/mark-announced', [CtaController::class, 'markAnnounced']);
+        Route::post('/ctas/{id}/voice-channel', [CtaController::class, 'updateVoiceChannel']);
+        Route::post('/ctas/{id}/voice-time', [CtaController::class, 'addVoiceTime']);
+        Route::post('/ctas/{id}/announce', [CtaController::class, 'updateAnnounceTime']);
 
-    // Retiros
-    Route::post('/withdrawals',              [WithdrawalController::class, 'store']);
-    Route::get ('/withdrawals/pending',      [WithdrawalController::class, 'pending']);
-    Route::get('/withdrawals/mine',          [WithdrawalController::class, 'mine']);
-    Route::post('/withdrawals/{id}/approve', [WithdrawalController::class, 'approve']);
-    Route::post('/withdrawals/{id}/reject',  [WithdrawalController::class, 'reject']);    
+        Route::post('/compositions', [CompositionController::class, 'store']);
+        Route::delete('/compositions/{id}', [CompositionController::class, 'destroy']);
 
-    // Historial de cuenta gremial
-    Route::get('/guild-transactions', [GuildBankController::class, 'index']);
+        Route::post('/activities', [ActivityController::class, 'store']);
+
+        Route::post('/guild-transactions', [GuildBankController::class, 'store']);
+
+        Route::post('/withdrawals', [WithdrawalController::class, 'store']);
+        Route::post('/withdrawals/{id}/approve', [WithdrawalController::class, 'approve']);
+        Route::post('/withdrawals/{id}/reject', [WithdrawalController::class, 'reject']);
+    });
 });
 

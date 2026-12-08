@@ -21,6 +21,64 @@ class IdentityController extends Controller
     }
 
     /**
+     * POST /api/bot/search-character
+     */
+    public function searchCharacter(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'character_name' => 'required|string|max:50',
+        ]);
+
+        try {
+            $candidates = $this->api->searchCharacter($validated['character_name']);
+        } catch (\Throwable $e) {
+            Log::warning('searchCharacter no pudo consultar Albion:', [
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'reason' => 'No se pudo consultar Albion en este momento.',
+            ], 503);
+        }
+
+        if ($candidates === null) {
+            return response()->json([
+                'success' => false,
+                'reason' => 'No se pudo consultar Albion en este momento.',
+            ], 503);
+        }
+
+        $players = collect($candidates)
+            ->map(function ($candidate): ?array {
+                if (! is_array($candidate) && ! is_object($candidate)) {
+                    return null;
+                }
+
+                $id = data_get($candidate, 'Id') ?? data_get($candidate, 'id');
+                $name = data_get($candidate, 'Name') ?? data_get($candidate, 'name');
+
+                if ($id === null || $name === null) {
+                    return null;
+                }
+
+                return [
+                    'id' => $id,
+                    'name' => $name,
+                    'guild_name' => data_get($candidate, 'GuildName') ?? data_get($candidate, 'guild_name'),
+                    'kill_fame' => (int) (data_get($candidate, 'KillFame') ?? data_get($candidate, 'kill_fame') ?? 0),
+                ];
+            })
+            ->filter()
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'players' => $players,
+        ]);
+    }
+
+    /**
      * POST /api/bot/register-character
      */
     public function registerCharacter(Request $request): JsonResponse
@@ -50,7 +108,7 @@ class IdentityController extends Controller
                 
                 // Validar si el helper devolvió un array de error
                 if (is_array($character) && isset($character['error'])) {
-                    return response()->json($character['error'], 200);
+                    return response()->json($character['error'], $character['status'] ?? 200);
                 }
             }
 
@@ -106,7 +164,8 @@ class IdentityController extends Controller
             
             return $this->rejected(
                 'Ocurrió un error interno procesando los datos. ' 
-                . 'Si ya estabas registrado, intenta usar /sync. Si eres nuevo, intenta registrarte más tarde.'
+                . 'Si ya estabas registrado, intenta usar /sync. Si eres nuevo, intenta registrarte más tarde.',
+                500
             );
         }
 
@@ -204,6 +263,116 @@ class IdentityController extends Controller
         ]);
     }
 
+    /**
+     * GET /api/bot/allied-guilds
+     */
+    public function alliedGuilds(): JsonResponse
+    {
+        $guilds = AlliedGuild::where('active', true)
+            ->whereNotNull('tag')
+            ->whereNotNull('discord_role_id')
+            ->orderBy('guild_name')
+            ->get(['guild_id', 'guild_name', 'tag', 'discord_role_id']);
+
+        return response()->json([
+            'success' => true,
+            'guilds' => $guilds,
+        ]);
+    }
+
+    /**
+     * GET /api/bot/members
+     */
+    public function listMembers(): JsonResponse
+    {
+        $guildMembers = Personaje::with('alliedGuild:id,guild_id,guild_name,tag,discord_role_id')
+            ->where('miembro', true)
+            ->orderBy('Name')
+            ->get(['Name', 'Id_albion', 'GuildId', 'allied_guild_id', 'discord_user_id']);
+
+        $linkedToDiscord = Personaje::with('alliedGuild:id,guild_id,guild_name,tag,discord_role_id')
+            ->whereNotNull('discord_user_id')
+            ->orderBy('Name')
+            ->get(['Name', 'Id_albion', 'GuildId', 'allied_guild_id', 'miembro', 'discord_user_id']);
+
+        $guildRegistered = $guildMembers->filter(fn ($personaje) => ! empty($personaje->discord_user_id));
+        $guildUnregistered = $guildMembers->filter(fn ($personaje) => empty($personaje->discord_user_id));
+
+        return response()->json([
+            'success' => true,
+            'guild_id' => config('app.linhir_gremio_id'),
+            'totals' => [
+                'guild_members' => $guildMembers->count(),
+                'linked_total' => $linkedToDiscord->count(),
+                'guild_registered' => $guildRegistered->count(),
+                'guild_unregistered' => $guildUnregistered->count(),
+            ],
+            'guild_registered' => $guildRegistered->map(fn ($personaje) => [
+                'name' => $personaje->Name,
+                'id_albion' => $personaje->Id_albion,
+                'discord_user_id' => $personaje->discord_user_id,
+                'allied_guild_id' => $personaje->allied_guild_id,
+                'allied_guild' => $personaje->alliedGuild ? [
+                    'guild_name' => $personaje->alliedGuild->guild_name,
+                    'tag' => $personaje->alliedGuild->tag,
+                    'discord_role_id' => $personaje->alliedGuild->discord_role_id,
+                ] : null,
+            ])->values(),
+            'guild_unregistered' => $guildUnregistered->map(fn ($personaje) => [
+                'name' => $personaje->Name,
+                'id_albion' => $personaje->Id_albion,
+            ])->values(),
+            'all_linked' => $linkedToDiscord->map(fn ($personaje) => [
+                'name' => $personaje->Name,
+                'id_albion' => $personaje->Id_albion,
+                'miembro' => (bool) $personaje->miembro,
+                'discord_user_id' => $personaje->discord_user_id,
+                'allied_guild_id' => $personaje->allied_guild_id,
+                'allied_guild' => $personaje->alliedGuild ? [
+                    'guild_name' => $personaje->alliedGuild->guild_name,
+                    'tag' => $personaje->alliedGuild->tag,
+                    'discord_role_id' => $personaje->alliedGuild->discord_role_id,
+                ] : null,
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * GET /api/bot/members/{discord_user_id}/balance
+     */
+    public function balance(string $discordUserId): JsonResponse
+    {
+        $personaje = Personaje::where('discord_user_id', $discordUserId)
+            ->withSum(
+                ['movimientosBancarios as ingresos' => fn ($query) => $query->where('tipo', 'ingreso')],
+                'monto'
+            )
+            ->withSum(
+                ['movimientosBancarios as egresos' => fn ($query) => $query->where('tipo', 'egreso')],
+                'monto'
+            )
+            ->first();
+
+        if (! $personaje) {
+            return response()->json([
+                'success' => false,
+                'reason' => 'Este usuario no tiene un personaje vinculado. Usa `/register start` primero.',
+            ]);
+        }
+
+        $ingresos = (int) ($personaje->ingresos ?? 0);
+        $egresos = (int) ($personaje->egresos ?? 0);
+
+        return response()->json([
+            'success' => true,
+            'discord_user_id' => $discordUserId,
+            'personaje_name' => $personaje->Name,
+            'balance' => $ingresos - $egresos,
+            'ingresos' => $ingresos,
+            'egresos' => $egresos,
+        ]);
+    }
+
     // ================================================================
     //                     HELPERS DE RESOLUCIÓN (DB-FIRST ESTRICTO)
     // ================================================================
@@ -252,44 +421,81 @@ class IdentityController extends Controller
 
         try {
             $candidates = $this->api->searchCharacter($name);
-            
-            if (empty($candidates)) {
-                return ['error' => ['success' => false, 'reason' => "No se encontró el personaje **{$name}** en Albion."]];
-            }
-
-            $exactMatches = array_values(array_filter($candidates, fn ($c) => strcasecmp($c->Name, $name) === 0));
-
-            if (count($exactMatches) > 1) {
-                return ['error' => [
-                    'success' => false,
-                    'ambiguous' => true,
-                    'reason' => "Se encontraron " . count($exactMatches) . " personajes con ese nombre. Usa `/register search`."
-                ]];
-            }
-
-            if (count($exactMatches) === 1) {
-                $dataSource = 'api';
-                return $exactMatches[0];
-            }
-
-            return ['error' => ['success' => false, 'reason' => "No hay coincidencia exacta para **{$name}**."]];
-
         } catch (\Throwable $e) {
-            throw $e;
+            Log::warning('resolveCharacterByName no pudo consultar Albion:', [
+                'error' => $e->getMessage(),
+            ]);
+
+            return [
+                'error' => [
+                    'success' => false,
+                    'reason' => 'No se pudo consultar Albion en este momento.',
+                ],
+                'status' => 503,
+            ];
         }
+
+        if ($candidates === null) {
+            return [
+                'error' => [
+                    'success' => false,
+                    'reason' => 'No se pudo consultar Albion en este momento.',
+                ],
+                'status' => 503,
+            ];
+        }
+
+        if (empty($candidates)) {
+            return ['error' => ['success' => false, 'reason' => "No se encontró el personaje **{$name}** en Albion."]];
+        }
+
+        $exactMatches = array_values(array_filter($candidates, function ($candidate) use ($name): bool {
+            if (! is_array($candidate) && ! is_object($candidate)) {
+                return false;
+            }
+
+            $candidateName = data_get($candidate, 'Name') ?? data_get($candidate, 'name');
+            $candidateId = data_get($candidate, 'Id') ?? data_get($candidate, 'id');
+
+            return is_string($candidateName)
+                && $candidateId !== null
+                && strcasecmp($candidateName, $name) === 0;
+        }));
+
+        if (count($exactMatches) > 1) {
+            return ['error' => [
+                'success' => false,
+                'ambiguous' => true,
+                'reason' => "Se encontraron " . count($exactMatches) . " personajes con ese nombre. Usa `/register search`."
+            ]];
+        }
+
+        if (count($exactMatches) === 1) {
+            $dataSource = 'api';
+            $candidate = $exactMatches[0];
+
+            return (object) [
+                'Id' => data_get($candidate, 'Id') ?? data_get($candidate, 'id'),
+                'Name' => data_get($candidate, 'Name') ?? data_get($candidate, 'name'),
+                'GuildId' => data_get($candidate, 'GuildId') ?? data_get($candidate, 'guild_id'),
+                'GuildName' => data_get($candidate, 'GuildName') ?? data_get($candidate, 'guild_name'),
+            ];
+        }
+
+        return ['error' => ['success' => false, 'reason' => "No hay coincidencia exacta para **{$name}**."]];
     }
 
     // ================================================================
     //                     HELPERS INTERNOS ORIGINALES
     // ================================================================
 
-    private function rejected(string $reason): JsonResponse
+    private function rejected(string $reason, int $status = 200): JsonResponse
     {
         return response()->json([
             'success'  => false,
             'decision' => 'rejected',
             'reason'   => $reason,
-        ], 200);
+        ], $status);
     }
 
     private function resolveIndividualDecision(object $character): array

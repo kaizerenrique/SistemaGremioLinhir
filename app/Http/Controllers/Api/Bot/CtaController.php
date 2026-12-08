@@ -53,7 +53,10 @@ class CtaController extends Controller
     /** GET /api/bot/ctas/pending-announcements */
     public function pendingAnnouncements(): JsonResponse
     {
-        $ctas = Cta::with('composition:id,name')
+        $ctas = Cta::with([
+            'composition:id,name',
+            'composition.weapons:id,composition_id,weapon_name,weapon_icon,sort_order',
+        ])
             ->where('announced', false)
             ->where('announce_at', '<=', now())
             ->orderBy('announce_at')
