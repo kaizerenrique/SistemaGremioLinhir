@@ -66,7 +66,7 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
-    
+
     /**
      * Relación entre el usuario y los  
      * datos de proveedor de servicio.

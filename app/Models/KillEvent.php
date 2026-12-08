@@ -7,7 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 class KillEvent extends Model
 {
     protected $primaryKey = 'id';
+
     public $incrementing = false;
+
     protected $keyType = 'int';
 
     protected $fillable = [
@@ -17,6 +19,7 @@ class KillEvent extends Model
         'victim_id', 'victim_name', 'victim_guild_id', 'victim_alliance_id',
         'victim_avg_ip',
         'number_of_participants', 'group_member_count', 'kill_area',
+        'discord_announcement_channel_id', 'discord_announcement_message_id', 'discord_announced_at',
     ];
 
     protected $casts = [
@@ -24,6 +27,7 @@ class KillEvent extends Model
         'killer_avg_ip' => 'float',
         'victim_avg_ip' => 'float',
         'killer_kill_fame' => 'integer',
+        'discord_announced_at' => 'datetime',
     ];
 
     public function battle()
@@ -46,5 +50,15 @@ class KillEvent extends Model
     public function victimEquipment()
     {
         return $this->equipment()->where('player_role', 'victim');
+    }
+
+    public function victimCharacter()
+    {
+        return $this->belongsTo(Personaje::class, 'victim_id', 'Id_albion');
+    }
+
+    public function reequipmentRequest()
+    {
+        return $this->hasOne(ReequipmentRequest::class);
     }
 }

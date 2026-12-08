@@ -6,6 +6,7 @@ use App\Livewire\Blog\BlogIndex;
 use App\Livewire\Blog\BlogShow;
 use App\Models\GuildEvent;
 use App\Models\GuildEventParticipant;
+use App\Services\Reequipment\ReequipmentAccess;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
@@ -105,6 +106,12 @@ Route::middleware([
     Route::middleware('can:manage_tasks')->group(function () {
         Route::get('/admin/tasks', fn () => view('paginas.tasks-management'))->name('tasks.management');
     });
+
+    Route::get('/admin/reequipos', function () {
+        abort_unless(app(ReequipmentAccess::class)->allows(auth()->user()), 403);
+
+        return view('paginas.reequipment-management');
+    })->name('reequipments.index');
 
     Route::get('/admin/eventos', function () {
         abort_unless(auth()->user()->hasRole('Administrador'), 403);

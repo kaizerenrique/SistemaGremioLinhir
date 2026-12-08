@@ -1,0 +1,275 @@
+<?php
+
+namespace App\Services\Reequipment;
+
+use App\Models\KillEvent;
+use App\Models\Personaje;
+use App\Models\ReequipmentRequest;
+use App\Models\ReequipmentRequestEvent;
+use App\Models\User;
+use DomainException;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\QueryException;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+
+class ReequipmentService
+{
+    public function pendingAnnouncements(int $limit = 50): Collection
+    {
+        if (! config('app.linhir_gremio_id')) {
+            return new Collection;
+        }
+
+        return KillEvent::query()
+            ->where('victim_guild_id', config('app.linhir_gremio_id'))
+            ->whereNull('discord_announced_at')
+            ->whereHas('battle', fn ($query) => $query->whereNotNull('events_synced_at'))
+            ->whereHas('victimEquipment')
+            ->with(['battle', 'victimEquipment.item'])
+            ->orderBy('timestamp')
+            ->limit($limit)
+            ->get();
+    }
+
+    public function markAnnounced(int $eventId, string $channelId, string $messageId): KillEvent
+    {
+        return DB::transaction(function () use ($eventId, $channelId, $messageId) {
+            $event = KillEvent::query()->lockForUpdate()->findOrFail($eventId);
+
+            if (! $this->isEligible($event)) {
+                throw new DomainException('La muerte todavía no está sincronizada o no es elegible para reequipo.');
+            }
+
+            if ($event->discord_announced_at) {
+                return $event;
+            }
+
+            $event->update([
+                'discord_announcement_channel_id' => $channelId,
+                'discord_announcement_message_id' => $messageId,
+                'discord_announced_at' => now(),
+            ]);
+
+            return $event->refresh();
+        });
+    }
+
+    public function createRequest(
+        int $eventId,
+        string $requestedForDiscordId,
+        ?string $actorDiscordId,
+        ?int $actorUserId = null
+    ): ReequipmentRequest {
+        try {
+            return DB::transaction(function () use ($eventId, $requestedForDiscordId, $actorDiscordId, $actorUserId) {
+                $event = KillEvent::query()
+                    ->with('battle')
+                    ->lockForUpdate()
+                    ->findOrFail($eventId);
+
+                if (! $this->isEligible($event)) {
+                    throw new DomainException('Esta muerte no está sincronizada o no tiene equipo perdido disponible.');
+                }
+
+                if (ReequipmentRequest::query()->where('kill_event_id', $eventId)->exists()) {
+                    throw new DomainException('Ya existe una solicitud para esta muerte.');
+                }
+
+                $character = Personaje::query()
+                    ->where('Id_albion', $event->victim_id)
+                    ->where('GuildId', config('app.linhir_gremio_id'))
+                    ->where('miembro', true)
+                    ->where(function ($query) use ($requestedForDiscordId) {
+                        $query->where('discord_user_id', $requestedForDiscordId)
+                            ->orWhereHas('user.authProviders', fn ($providerQuery) => $providerQuery
+                                ->where('provider', 'discord')
+                                ->where('provider_id', $requestedForDiscordId));
+                    })
+                    ->first();
+
+                if (! $character) {
+                    throw new DomainException('El personaje de esta muerte no está vinculado a un miembro activo de Linhir.');
+                }
+
+                $reequipmentRequest = ReequipmentRequest::create([
+                    'kill_event_id' => $eventId,
+                    'requested_for_discord_user_id' => $requestedForDiscordId,
+                    'requested_by_discord_user_id' => $actorDiscordId,
+                    'requested_by_user_id' => $actorUserId,
+                    'personaje_id' => $character->id,
+                    'status' => 'pending',
+                ]);
+
+                $this->recordEvent(
+                    $reequipmentRequest,
+                    'requested',
+                    $actorDiscordId,
+                    $actorUserId
+                );
+
+                return $reequipmentRequest->load(['killEvent.battle', 'killEvent.victimEquipment.item', 'personaje']);
+            });
+        } catch (QueryException $exception) {
+            if (ReequipmentRequest::query()->where('kill_event_id', $eventId)->exists()) {
+                throw new DomainException('Ya existe una solicitud para esta muerte.', previous: $exception);
+            }
+
+            throw $exception;
+        }
+    }
+
+    public function pendingRequests(): Collection
+    {
+        return ReequipmentRequest::query()
+            ->where('status', 'pending')
+            ->with(['killEvent.battle', 'killEvent.victimEquipment.item', 'personaje', 'events'])
+            ->orderBy('created_at')
+            ->limit(100)
+            ->get();
+    }
+
+    public function allRequests(?string $status = null): LengthAwarePaginator
+    {
+        return ReequipmentRequest::query()
+            ->when($status, fn ($query) => $query->where('status', $status))
+            ->with(['killEvent.battle', 'killEvent.victimEquipment.item', 'personaje', 'events'])
+            ->latest()
+            ->paginate(15);
+    }
+
+    public function eligibleDeaths(int $limit = 20): Collection
+    {
+        if (! config('app.linhir_gremio_id')) {
+            return new Collection;
+        }
+
+        return KillEvent::query()
+            ->where('victim_guild_id', config('app.linhir_gremio_id'))
+            ->whereHas('battle', fn ($query) => $query->whereNotNull('events_synced_at'))
+            ->whereHas('victimEquipment')
+            ->whereDoesntHave('reequipmentRequest')
+            ->whereHas('victimCharacter', fn ($query) => $query
+                ->where('GuildId', config('app.linhir_gremio_id'))
+                ->where('miembro', true)
+                ->where(function ($characterQuery) {
+                    $characterQuery->whereNotNull('discord_user_id')
+                        ->orWhereHas('user.authProviders', fn ($providerQuery) => $providerQuery
+                            ->where('provider', 'discord'));
+                }))
+            ->with(['battle', 'victimEquipment.item', 'victimCharacter.user.authProviders'])
+            ->latest('timestamp')
+            ->limit($limit)
+            ->get();
+    }
+
+    public function approve(
+        int $requestId,
+        ?string $actorDiscordId,
+        ?User $actorUser,
+        ?string $notes = null
+    ): ReequipmentRequest {
+        return DB::transaction(function () use ($requestId, $actorDiscordId, $actorUser, $notes) {
+            $request = ReequipmentRequest::query()->lockForUpdate()->findOrFail($requestId);
+
+            if ($request->status !== 'pending') {
+                throw new DomainException('Solo se pueden aprobar solicitudes pendientes.');
+            }
+
+            $request->update([
+                'status' => 'approved',
+                'reviewed_by_discord_user_id' => $actorDiscordId,
+                'reviewed_by_user_id' => $actorUser?->id,
+                'review_notes' => $notes,
+                'reviewed_at' => now(),
+            ]);
+
+            $this->recordEvent($request, 'approved', $actorDiscordId, $actorUser?->id, $notes);
+
+            return $request->refresh();
+        });
+    }
+
+    public function reject(
+        int $requestId,
+        ?string $actorDiscordId,
+        ?User $actorUser,
+        string $reason
+    ): ReequipmentRequest {
+        return DB::transaction(function () use ($requestId, $actorDiscordId, $actorUser, $reason) {
+            $request = ReequipmentRequest::query()->lockForUpdate()->findOrFail($requestId);
+
+            if ($request->status !== 'pending') {
+                throw new DomainException('Solo se pueden rechazar solicitudes pendientes.');
+            }
+
+            $request->update([
+                'status' => 'rejected',
+                'reviewed_by_discord_user_id' => $actorDiscordId,
+                'reviewed_by_user_id' => $actorUser?->id,
+                'review_notes' => $reason,
+                'reviewed_at' => now(),
+            ]);
+
+            $this->recordEvent($request, 'rejected', $actorDiscordId, $actorUser?->id, $reason);
+
+            return $request->refresh();
+        });
+    }
+
+    public function deliver(
+        int $requestId,
+        ?string $actorDiscordId,
+        ?User $actorUser,
+        ?string $notes = null
+    ): ReequipmentRequest {
+        return DB::transaction(function () use ($requestId, $actorDiscordId, $actorUser, $notes) {
+            $request = ReequipmentRequest::query()->lockForUpdate()->findOrFail($requestId);
+
+            if ($request->status !== 'approved') {
+                throw new DomainException('Solo se pueden marcar como entregadas las solicitudes aprobadas.');
+            }
+
+            $request->update([
+                'status' => 'delivered',
+                'delivered_by_discord_user_id' => $actorDiscordId,
+                'delivered_by_user_id' => $actorUser?->id,
+                'delivery_notes' => $notes,
+                'delivered_at' => now(),
+            ]);
+
+            $this->recordEvent($request, 'delivered', $actorDiscordId, $actorUser?->id, $notes);
+
+            return $request->refresh();
+        });
+    }
+
+    private function isEligible(KillEvent $event): bool
+    {
+        $guildId = config('app.linhir_gremio_id');
+
+        return is_string($guildId)
+            && $guildId !== ''
+            && is_string($event->victim_guild_id)
+            && $event->victim_guild_id === $guildId
+            && $event->battle?->events_synced_at !== null
+            && $event->victimEquipment()->exists();
+    }
+
+    private function recordEvent(
+        ReequipmentRequest $request,
+        string $action,
+        ?string $actorDiscordId,
+        ?int $actorUserId,
+        ?string $notes = null
+    ): void {
+        ReequipmentRequestEvent::create([
+            'reequipment_request_id' => $request->id,
+            'action' => $action,
+            'actor_discord_user_id' => $actorDiscordId,
+            'actor_user_id' => $actorUserId,
+            'notes' => $notes,
+            'created_at' => now(),
+        ]);
+    }
+}

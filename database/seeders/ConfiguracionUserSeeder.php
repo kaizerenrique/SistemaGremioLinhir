@@ -72,6 +72,7 @@ class ConfiguracionUserSeeder extends Seeder
             'review_reports',
             'manage_tasks',
             'manage_points',
+            'manage_reequipments',
 
             // --- CTAs ---
             'Ver CTAs',
@@ -116,6 +117,7 @@ class ConfiguracionUserSeeder extends Seeder
                 'review_reports',
                 'manage_tasks',
                 'manage_points',
+                'manage_reequipments',
                 'Ver CTAs', 
                 'Gestionar CTAs',
                 'Ver Actividades', 
@@ -133,6 +135,7 @@ class ConfiguracionUserSeeder extends Seeder
                 'Ver Linhir',                
                 'Ver Discord',
                 'review_reports',
+                'manage_reequipments',
                 'Ver CTAs',
                 'Ver Actividades',
             ],

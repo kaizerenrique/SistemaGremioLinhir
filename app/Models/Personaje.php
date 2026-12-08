@@ -42,6 +42,11 @@ class Personaje extends Model
         return $this->hasMany(BancoGremial::class);
     }
 
+    public function reequipmentRequests()
+    {
+        return $this->hasMany(ReequipmentRequest::class);
+    }
+
     public function saldoActual()
     {
         // Si ya se cargaron los sums con withSum, úsalos

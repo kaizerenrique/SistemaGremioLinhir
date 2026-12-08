@@ -143,11 +143,11 @@
                         <!-- ============================================ -->
                         <!-- ADMINISTRACIÓN                                -->
                         <!-- ============================================ -->
-                        @if (auth()->user()->canAny(['manage_tasks', 'Ver Usuarios', 'Ver Roles y Permisos', 'Ver Discord']) || auth()->user()->hasRole('Administrador'))
+                        @if (auth()->user()->canAny(['manage_tasks', 'manage_reequipments', 'Ver Usuarios', 'Ver Roles y Permisos', 'Ver Discord']) || app(\App\Services\Reequipment\ReequipmentAccess::class)->allows(auth()->user()))
                             <div class="relative" x-data="{ open: false }" @click.away="open = false">
                                 <button type="button" @click="open = !open"
                                     class="inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium leading-5
-                                               {{ request()->routeIs('tasks.*', 'usuarios', 'roles', 'discord.*', 'events.*') ? 'border-primary text-content-light' : 'text-content-light/70 hover:text-content-light hover:border-primary' }}
+                                               {{ request()->routeIs('tasks.*', 'reequipments.*', 'usuarios', 'roles', 'discord.*', 'events.*') ? 'border-primary text-content-light' : 'text-content-light/70 hover:text-content-light hover:border-primary' }}
                                                focus:outline-none transition duration-150 ease-in-out">
                                     Admin
                                     <svg class="ms-1 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none"
@@ -167,6 +167,11 @@
                                         <x-dropdown-link
                                             href="{{ route('tasks.management') }}">{{ __('Gestión de tareas') }}</x-dropdown-link>
                                     @endcan
+                                    @if (app(\App\Services\Reequipment\ReequipmentAccess::class)->allows(auth()->user()))
+                                        <x-dropdown-link href="{{ route('reequipments.index') }}">
+                                            {{ __('Gestión de reequipos') }}
+                                        </x-dropdown-link>
+                                    @endif
                                     @can('Ver Usuarios')
                                         <x-dropdown-link
                                             href="{{ route('usuarios') }}">{{ __('Usuarios') }}</x-dropdown-link>
@@ -441,7 +446,7 @@
                 {{-- =========================================== --}}
                 {{-- ADMINISTRACIÓN                               --}}
                 {{-- =========================================== --}}
-                @if (auth()->user()->canAny(['manage_tasks', 'Ver Usuarios', 'Ver Roles y Permisos', 'Ver Discord']) || auth()->user()->hasRole('Administrador'))
+                @if (auth()->user()->canAny(['manage_tasks', 'manage_reequipments', 'Ver Usuarios', 'Ver Roles y Permisos', 'Ver Discord']) || app(\App\Services\Reequipment\ReequipmentAccess::class)->allows(auth()->user()))
                     <div>
                         <button type="button" @click="openSection = openSection === 'admin' ? null : 'admin'"
                             class="w-full flex items-center justify-between ps-3 pe-4 py-2 border-l-4 border-transparent text-base font-medium text-content-light/80 hover:text-content-light hover:bg-base-300 focus:outline-none transition">
@@ -459,6 +464,11 @@
                                     {{ __('Gestión de tareas') }}
                                 </x-responsive-nav-link>
                             @endcan
+                            @if (app(\App\Services\Reequipment\ReequipmentAccess::class)->allows(auth()->user()))
+                                <x-responsive-nav-link href="{{ route('reequipments.index') }}" :active="request()->routeIs('reequipments.*')">
+                                    {{ __('Gestión de reequipos') }}
+                                </x-responsive-nav-link>
+                            @endif
                             @can('Ver Usuarios')
                                 <x-responsive-nav-link href="{{ route('usuarios') }}" :active="request()->routeIs('usuarios')">
                                     {{ __('Usuarios') }}

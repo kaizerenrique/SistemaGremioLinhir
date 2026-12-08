@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\Bot\CompositionController;
 use App\Http\Controllers\Api\Bot\ActivityController;
 use App\Http\Controllers\Api\Bot\GuildBankController;
 use App\Http\Controllers\Api\Bot\WithdrawalController;
+use App\Http\Controllers\Api\Bot\ReequipmentController;
 
 // Redirección a proveedor (discord)
 Route::get('/auth/discord', [UserController::class, 'redirect_api']);
@@ -76,6 +77,9 @@ Route::prefix('bot')->middleware('auth:sanctum')->group(function () {
         Route::get('/withdrawals/pending', [WithdrawalController::class, 'pending']);
         Route::get('/withdrawals/mine', [WithdrawalController::class, 'mine']);
         Route::get('/guild-transactions', [GuildBankController::class, 'index']);
+
+        Route::get('/reequipments/announcements/pending', [ReequipmentController::class, 'pendingAnnouncements']);
+        Route::get('/reequipments/requests/pending', [ReequipmentController::class, 'pendingRequests']);
     });
 
     Route::middleware('ability:write')->group(function () {
@@ -114,6 +118,12 @@ Route::prefix('bot')->middleware('auth:sanctum')->group(function () {
         Route::post('/withdrawals', [WithdrawalController::class, 'store']);
         Route::post('/withdrawals/{id}/approve', [WithdrawalController::class, 'approve']);
         Route::post('/withdrawals/{id}/reject', [WithdrawalController::class, 'reject']);
+
+        Route::post('/reequipments/requests', [ReequipmentController::class, 'storeRequest']);
+        Route::post('/reequipments/events/{eventId}/announced', [ReequipmentController::class, 'markAnnounced']);
+        Route::post('/reequipments/requests/{requestId}/approve', [ReequipmentController::class, 'approve']);
+        Route::post('/reequipments/requests/{requestId}/reject', [ReequipmentController::class, 'reject']);
+        Route::post('/reequipments/requests/{requestId}/deliver', [ReequipmentController::class, 'deliver']);
     });
 });
 

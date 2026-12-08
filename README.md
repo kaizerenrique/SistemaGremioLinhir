@@ -69,6 +69,7 @@ Panel central para oficiales con KPIs en tiempo real:
 *   **Usuarios y Roles**: CRUD completo con sistema de permisos (Spatie).
 *   **Discord Server**: Visualización de miembros del servidor, roles y vinculación con la web.
 *   **Gestión de Tareas**: Crear, editar y desactivar tareas de la comunidad.
+*   **Gestión de Reequipos**: Solicitudes basadas en muertes sincronizadas, revisión por oficiales y registro de entrega.
 
 ### 🤖 API de tareas, reportes y puntos
 
@@ -95,6 +96,37 @@ Además de las abilities del token, la cuenta web propietaria del token debe ten
 para crear, editar o desactivar tareas; `review_reports` para revisar reportes; y `manage_points`
 para consultar historiales o modificar puntos. Las aprobaciones y ajustes manuales también validan
 que el usuario de Discord indicado esté vinculado a una cuenta web con el permiso correspondiente.
+
+### ⚔️ API y módulo de reequipos
+
+El módulo web `/admin/reequipos` permite revisar solicitudes por muerte, aprobar o rechazar con motivo,
+confirmar la entrega de equipo y consultar el historial de acciones. El permiso `manage_reequipments`
+se asigna a Administrador, Oficial y Sub-Oficial.
+
+Antes de habilitar el módulo en producción, ejecuta `php artisan migrate --force` y
+`php artisan db:seed --class=ConfiguracionUserSeeder --force` para crear las tablas y asignar el
+permiso a los roles existentes.
+
+El bot utiliza autenticación Sanctum Bearer con las abilities `read` y `write`. Las muertes solo se
+ofrecen para reequipo cuando los eventos de la batalla terminaron de sincronizarse, pertenecen al
+gremio configurado en `LINHIR_GREMIO_ID` y tienen equipo de víctima. La solicitud se identifica por
+el ID del evento de Albion y no puede duplicarse. El botón de Discord debe enviar el ID de Discord
+del usuario que lo pulsó; Linhir valida que tenga vinculado al personaje muerto. Solicitar para otra
+persona requiere que el actor tenga `manage_reequipments`.
+
+| Ability | Método y ruta | Operación |
+| :--- | :--- | :--- |
+| `read` | `GET /api/bot/reequipments/announcements/pending` | Obtener muertes elegibles aún no anunciadas |
+| `write` | `POST /api/bot/reequipments/events/{eventId}/announced` | Registrar el mensaje publicado (`channel_id`, `message_id`) |
+| `write` | `POST /api/bot/reequipments/requests` | Crear una solicitud (`event_id`, `actor_discord_user_id`; opcional `requested_for_discord_user_id`) |
+| `read` | `GET /api/bot/reequipments/requests/pending?reviewer_discord_user_id={id}` | Listar pendientes para un oficial |
+| `write` | `POST /api/bot/reequipments/requests/{requestId}/approve` | Aprobar (`actor_discord_user_id`, notas opcionales) |
+| `write` | `POST /api/bot/reequipments/requests/{requestId}/reject` | Rechazar (`actor_discord_user_id`, `reason`) |
+| `write` | `POST /api/bot/reequipments/requests/{requestId}/deliver` | Registrar entrega (`actor_discord_user_id`, notas opcionales) |
+
+El canal de anuncios se configura en el bot, no en la web. El registro de una solicitud conserva los
+IDs de Discord y Albion; las decisiones y la entrega quedan en un historial auditable. Esta primera
+fase gestiona entrega de equipo, no pagos en plata.
 
 ### 📝 Blog Integrado
 *   Integración con la API de Google Blogger. Los artículos se renderizan en la web con la paleta de colores de Linhir y caché inteligente para optimizar el rendimiento.
