@@ -2,9 +2,8 @@
 
 namespace App\Listeners;
 
+use App\Models\Role;
 use Illuminate\Auth\Events\Registered;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Queue\InteractsWithQueue;
 
 class RegisteredEvent
 {
@@ -21,7 +20,11 @@ class RegisteredEvent
      */
     public function handle(Registered $event): void
     {
-        //Asigna el tipo de usuario al Registrarse
-        $event->user->assignRole('Usuario');
+        $role = Role::firstOrCreate(
+            ['name' => 'Usuario', 'guard_name' => 'web'],
+            ['is_system' => true],
+        );
+
+        $event->user->assignRole($role);
     }
 }

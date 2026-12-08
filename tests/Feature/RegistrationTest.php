@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Fortify\Features;
 use Laravel\Jetstream\Jetstream;
@@ -47,7 +48,15 @@ class RegistrationTest extends TestCase
             'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature(),
         ]);
 
-        $this->assertAuthenticated();
+        $user = User::where('email', 'test@example.com')->firstOrFail();
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseHas('roles', [
+            'name' => 'Usuario',
+            'guard_name' => 'web',
+            'is_system' => true,
+        ]);
+        $this->assertTrue($user->hasRole('Usuario'));
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 }
