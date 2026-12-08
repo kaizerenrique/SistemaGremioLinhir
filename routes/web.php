@@ -2,11 +2,13 @@
 
 use App\Http\Controllers\SecretSantaResultController;
 use App\Http\Controllers\SocialiteAuthController;
+use App\Http\Controllers\CofreImageController;
 use App\Livewire\Blog\BlogIndex;
 use App\Livewire\Blog\BlogShow;
 use App\Models\GuildEvent;
 use App\Models\GuildEventParticipant;
 use App\Services\Reequipment\ReequipmentAccess;
+use App\Services\Cofres\CofreAccess;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
@@ -112,6 +114,17 @@ Route::middleware([
 
         return view('paginas.reequipment-management');
     })->name('reequipments.index');
+
+    Route::get('/admin/cofres', function () {
+        abort_unless(app(CofreAccess::class)->allows(auth()->user()), 403);
+
+        return view('paginas.cofres-management');
+    })->name('cofres.index');
+
+    Route::get('/admin/cofres/propiedades/{property}/imagen', [CofreImageController::class, 'propertyMap'])
+        ->name('cofres.property-image');
+    Route::get('/admin/cofres/edificios/{building}/imagen', [CofreImageController::class, 'buildingMap'])
+        ->name('cofres.building-image');
 
     Route::get('/admin/eventos', function () {
         abort_unless(auth()->user()->hasRole('Administrador'), 403);

@@ -70,6 +70,7 @@ Panel central para oficiales con KPIs en tiempo real:
 *   **Discord Server**: Visualización de miembros del servidor, roles y vinculación con la web.
 *   **Gestión de Tareas**: Crear, editar y desactivar tareas de la comunidad.
 *   **Gestión de Reequipos**: Solicitudes basadas en muertes sincronizadas, revisión por oficiales y registro de entrega.
+*   **Propiedades y cofres**: Administración de islas, HO, edificios/casas, mapas privados de ubicación y personajes asignados (hasta dos por cofre). Las salidas del gremio generan revisiones para que un oficial conserve o libere cada asignación sin borrar el cofre ni su historial.
 
 ### 🤖 API de tareas, reportes y puntos
 
@@ -127,6 +128,36 @@ persona requiere que el actor tenga `manage_reequipments`.
 El canal de anuncios se configura en el bot, no en la web. El registro de una solicitud conserva los
 IDs de Discord y Albion; las decisiones y la entrega quedan en un historial auditable. Esta primera
 fase gestiona entrega de equipo, no pagos en plata.
+
+### 🏠 Propiedades, cofres y API de consulta
+
+El módulo `/admin/cofres` permite administrar propiedades de tipo isla gremial, isla personal y HO,
+registrar edificios/casas y cargar imágenes privadas que muestran la ubicación de cada cofre. Cada
+cofre admite hasta dos personajes para contemplar alters; no se registra el contenido del cofre.
+Las bajas de miembros generan una revisión visible para los oficiales. La decisión de liberar una
+asignación no elimina la propiedad, el edificio, el cofre ni el historial.
+
+El permiso `manage_chests` está asignado a Administrador, Oficial y Sub-Oficial. Tras desplegar,
+ejecuta `php artisan migrate --force` y
+`php artisan db:seed --class=ConfiguracionUserSeeder --force`. No se debe ejecutar esta migración
+contra producción antes de respaldar la base de datos. Las imágenes se guardan en el disco privado
+`local`, no en una carpeta pública.
+
+La API está preparada para una futura integración del bot. En esta fase el bot no se modifica y las
+rutas solo permiten lectura con Sanctum y la ability `read`:
+
+| Método y ruta | Operación |
+| :--- | :--- |
+| `GET /api/bot/chests/members/{discordUserId}` | Obtener personajes activos vinculados al Discord y sus cofres |
+| `GET /api/bot/chests/characters?q={nombre}` | Buscar personajes activos de Linhir |
+| `GET /api/bot/chests/characters/{albionId}` | Consultar las ubicaciones de un personaje por ID de Albion |
+| `GET /api/bot/chests/properties/{property}/map` | Descargar el mapa privado de una propiedad |
+| `GET /api/bot/chests/buildings/{building}/map` | Descargar el mapa privado de cofres de un edificio |
+
+Las respuestas de personaje devuelven `character`, `assignments`, y, para cada ubicación,
+`chest`, `building` y `property`. Las URL de mapas también requieren un token con ability `read`;
+el futuro bot debe enviar su Bearer token al descargarlos. Las consultas excluyen personajes,
+propiedades, edificios y cofres inactivos y solo incluyen miembros del `LINHIR_GREMIO_ID` configurado.
 
 ### 📝 Blog Integrado
 *   Integración con la API de Google Blogger. Los artículos se renderizan en la web con la paleta de colores de Linhir y caché inteligente para optimizar el rendimiento.

@@ -1,4 +1,12 @@
 <nav x-data="{ open: false, openSection: null }" class="bg-base-100 border-b border-base-300">
+    @php
+        $canManageChests = auth()->check()
+            && app(\App\Services\Cofres\CofreAccess::class)->allows(auth()->user());
+        $pendingChestReviewsCount = $canManageChests
+            ? \App\Models\RevisionSalidaCofre::query()->where('status', 'pending')->count()
+            : 0;
+    @endphp
+
     <!-- Primary Navigation Menu -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16">
@@ -143,11 +151,11 @@
                         <!-- ============================================ -->
                         <!-- ADMINISTRACIÓN                                -->
                         <!-- ============================================ -->
-                        @if (auth()->user()->canAny(['manage_tasks', 'manage_reequipments', 'Ver Usuarios', 'Ver Roles y Permisos', 'Ver Discord']) || app(\App\Services\Reequipment\ReequipmentAccess::class)->allows(auth()->user()))
+                        @if (auth()->user()->canAny(['manage_tasks', 'manage_reequipments', 'Ver Usuarios', 'Ver Roles y Permisos', 'Ver Discord']) || app(\App\Services\Reequipment\ReequipmentAccess::class)->allows(auth()->user()) || $canManageChests)
                             <div class="relative" x-data="{ open: false }" @click.away="open = false">
                                 <button type="button" @click="open = !open"
                                     class="inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium leading-5
-                                               {{ request()->routeIs('tasks.*', 'reequipments.*', 'usuarios', 'roles', 'discord.*', 'events.*') ? 'border-primary text-content-light' : 'text-content-light/70 hover:text-content-light hover:border-primary' }}
+                                               {{ request()->routeIs('tasks.*', 'reequipments.*', 'cofres.*', 'usuarios', 'roles', 'discord.*', 'events.*') ? 'border-primary text-content-light' : 'text-content-light/70 hover:text-content-light hover:border-primary' }}
                                                focus:outline-none transition duration-150 ease-in-out">
                                     Admin
                                     <svg class="ms-1 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none"
@@ -170,6 +178,18 @@
                                     @if (app(\App\Services\Reequipment\ReequipmentAccess::class)->allows(auth()->user()))
                                         <x-dropdown-link href="{{ route('reequipments.index') }}">
                                             {{ __('Gestión de reequipos') }}
+                                        </x-dropdown-link>
+                                    @endif
+                                    @if ($canManageChests)
+                                        <x-dropdown-link href="{{ route('cofres.index') }}">
+                                            <span class="flex items-center justify-between gap-3">
+                                                <span>{{ __('Propiedades y cofres') }}</span>
+                                                @if ($pendingChestReviewsCount > 0)
+                                                    <span class="rounded-full bg-warning px-2 py-0.5 text-xs font-semibold text-base-100">
+                                                        {{ $pendingChestReviewsCount }}
+                                                    </span>
+                                                @endif
+                                            </span>
                                         </x-dropdown-link>
                                     @endif
                                     @can('Ver Usuarios')
@@ -446,7 +466,7 @@
                 {{-- =========================================== --}}
                 {{-- ADMINISTRACIÓN                               --}}
                 {{-- =========================================== --}}
-                @if (auth()->user()->canAny(['manage_tasks', 'manage_reequipments', 'Ver Usuarios', 'Ver Roles y Permisos', 'Ver Discord']) || app(\App\Services\Reequipment\ReequipmentAccess::class)->allows(auth()->user()))
+                @if (auth()->user()->canAny(['manage_tasks', 'manage_reequipments', 'Ver Usuarios', 'Ver Roles y Permisos', 'Ver Discord']) || app(\App\Services\Reequipment\ReequipmentAccess::class)->allows(auth()->user()) || $canManageChests)
                     <div>
                         <button type="button" @click="openSection = openSection === 'admin' ? null : 'admin'"
                             class="w-full flex items-center justify-between ps-3 pe-4 py-2 border-l-4 border-transparent text-base font-medium text-content-light/80 hover:text-content-light hover:bg-base-300 focus:outline-none transition">
@@ -467,6 +487,18 @@
                             @if (app(\App\Services\Reequipment\ReequipmentAccess::class)->allows(auth()->user()))
                                 <x-responsive-nav-link href="{{ route('reequipments.index') }}" :active="request()->routeIs('reequipments.*')">
                                     {{ __('Gestión de reequipos') }}
+                                </x-responsive-nav-link>
+                            @endif
+                            @if ($canManageChests)
+                                <x-responsive-nav-link href="{{ route('cofres.index') }}" :active="request()->routeIs('cofres.*')">
+                                    <span class="flex w-full items-center justify-between">
+                                        <span>{{ __('Propiedades y cofres') }}</span>
+                                        @if ($pendingChestReviewsCount > 0)
+                                            <span class="rounded-full bg-warning px-2 py-0.5 text-xs font-semibold text-base-100">
+                                                {{ $pendingChestReviewsCount }}
+                                            </span>
+                                        @endif
+                                    </span>
                                 </x-responsive-nav-link>
                             @endif
                             @can('Ver Usuarios')

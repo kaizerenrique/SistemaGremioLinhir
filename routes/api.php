@@ -15,6 +15,8 @@ use App\Http\Controllers\Api\Bot\ActivityController;
 use App\Http\Controllers\Api\Bot\GuildBankController;
 use App\Http\Controllers\Api\Bot\WithdrawalController;
 use App\Http\Controllers\Api\Bot\ReequipmentController;
+use App\Http\Controllers\Api\Bot\CofreController;
+use App\Http\Controllers\CofreImageController;
 
 // Redirección a proveedor (discord)
 Route::get('/auth/discord', [UserController::class, 'redirect_api']);
@@ -80,6 +82,14 @@ Route::prefix('bot')->middleware('auth:sanctum')->group(function () {
 
         Route::get('/reequipments/announcements/pending', [ReequipmentController::class, 'pendingAnnouncements']);
         Route::get('/reequipments/requests/pending', [ReequipmentController::class, 'pendingRequests']);
+
+        Route::get('/chests/members/{discordUserId}', [CofreController::class, 'member']);
+        Route::get('/chests/characters', [CofreController::class, 'searchCharacters']);
+        Route::get('/chests/characters/{albionId}', [CofreController::class, 'character']);
+        Route::get('/chests/properties/{property}/map', [CofreImageController::class, 'apiPropertyMap'])
+            ->name('api.bot.chests.properties.map');
+        Route::get('/chests/buildings/{building}/map', [CofreImageController::class, 'apiBuildingMap'])
+            ->name('api.bot.chests.buildings.map');
     });
 
     Route::middleware('ability:write')->group(function () {

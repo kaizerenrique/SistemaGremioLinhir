@@ -47,6 +47,16 @@ class Personaje extends Model
         return $this->hasMany(ReequipmentRequest::class);
     }
 
+    public function chestAssignments()
+    {
+        return $this->hasMany(AsignacionCofre::class);
+    }
+
+    public function personalProperties()
+    {
+        return $this->hasMany(Propiedades::class, 'owner_personaje_id');
+    }
+
     public function saldoActual()
     {
         // Si ya se cargaron los sums con withSum, úsalos
