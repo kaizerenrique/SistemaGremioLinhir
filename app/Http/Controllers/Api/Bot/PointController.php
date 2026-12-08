@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api\Bot;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Services\Tasks\PointService;
 use App\Traits\DiscordRoleChecker;
-
+use DomainException;
+use Illuminate\Http\Request;
 
 class PointController extends Controller
 {
@@ -24,7 +24,10 @@ class PointController extends Controller
      */
     public function ranking(Request $request)
     {
-        $limit = $request->get('limit', 10);
+        $validated = $request->validate([
+            'limit' => 'sometimes|integer|min:1|max:100',
+        ]);
+        $limit = $validated['limit'] ?? 10;
         $ranking = $this->pointService->getRanking($limit);
 
         // Agregar nombre del personaje
@@ -57,12 +60,15 @@ class PointController extends Controller
         $validated = $request->validate([
             'discord_user_id' => 'required|string',
             'amount' => 'required|integer|min:1',
-            'reason' => 'required|string',
+            'reason' => 'required|string|max:255',
             'performed_by_discord_id' => 'required|string',
         ]);
 
         // Verificar permisos del oficial
-        if (!$this->isOfficer($validated['performed_by_discord_id'])) {
+        if (
+            ! $request->user()?->can('manage_points')
+            || ! $this->isOfficer($validated['performed_by_discord_id'], 'manage_points')
+        ) {
             return response()->json(['message' => 'Forbidden: No tienes permisos de oficial.'], 403);
         }
 
@@ -78,11 +84,11 @@ class PointController extends Controller
                 'success' => true,
                 'message' => 'Puntos añadidos correctamente.',
             ]);
-        } catch (\Exception $e) {
+        } catch (DomainException $e) {
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),
-            ], 400);
+            ], 409);
         }
     }
 
@@ -94,12 +100,15 @@ class PointController extends Controller
         $validated = $request->validate([
             'discord_user_id' => 'required|string',
             'amount' => 'required|integer|min:1',
-            'reason' => 'required|string',
+            'reason' => 'required|string|max:255',
             'performed_by_discord_id' => 'required|string',
         ]);
 
         // Verificar permisos del oficial
-        if (!$this->isOfficer($validated['performed_by_discord_id'])) {
+        if (
+            ! $request->user()?->can('manage_points')
+            || ! $this->isOfficer($validated['performed_by_discord_id'], 'manage_points')
+        ) {
             return response()->json(['message' => 'Forbidden: No tienes permisos de oficial.'], 403);
         }
 
@@ -115,20 +124,27 @@ class PointController extends Controller
                 'success' => true,
                 'message' => 'Puntos gastados correctamente.',
             ]);
-        } catch (\Exception $e) {
+        } catch (DomainException $e) {
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),
-            ], 400);
+            ], 409);
         }
     }
 
     /**
      * Obtener historial de transacciones de un usuario.
      */
-    public function history(string $discordUserId, Request $request)
+    public function history(Request $request, string $discordUserId)
     {
-        $limit = $request->get('limit', 10);
+        if (! $request->user()?->can('manage_points')) {
+            return response()->json(['message' => 'Forbidden: No tienes permisos para consultar el historial.'], 403);
+        }
+
+        $validated = $request->validate([
+            'limit' => 'sometimes|integer|min:1|max:100',
+        ]);
+        $limit = $validated['limit'] ?? 10;
         $history = $this->pointService->getHistory($discordUserId, $limit);
 
         return response()->json($history);

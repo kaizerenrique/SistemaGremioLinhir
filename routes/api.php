@@ -53,6 +53,12 @@ Route::prefix('bot')->middleware('auth:sanctum')->group(function () {
         Route::get('/members/{discord_user_id}/balance', [IdentityController::class, 'balance']);
         Route::get('/allied-guilds', [IdentityController::class, 'alliedGuilds']);
 
+        Route::get('/tasks', [TaskController::class, 'index']);
+        Route::get('/reports/pending', [ReportController::class, 'pending']);
+        Route::get('/ranking', [PointController::class, 'ranking']);
+        Route::get('/points/history/{discord_user_id}', [PointController::class, 'history']);
+        Route::get('/points/{discord_user_id}', [PointController::class, 'show']);
+
         Route::get('/ctas/active', [CtaController::class, 'active']);
         Route::get('/ctas/pending-reminders', [CtaController::class, 'pendingReminders']);
         Route::get('/ctas/pending-announcements', [CtaController::class, 'pendingAnnouncements']);
@@ -75,6 +81,17 @@ Route::prefix('bot')->middleware('auth:sanctum')->group(function () {
     Route::middleware('ability:write')->group(function () {
         Route::post('/register-character', [IdentityController::class, 'registerCharacter']);
         Route::post('/sync-registration', [IdentityController::class, 'syncRegistration']);
+
+        Route::post('/tasks', [TaskController::class, 'store']);
+        Route::put('/tasks/{id}', [TaskController::class, 'update']);
+        Route::delete('/tasks/{id}', [TaskController::class, 'destroy']);
+
+        Route::post('/reports', [ReportController::class, 'store']);
+        Route::put('/reports/{id}/approve', [ReportController::class, 'approve']);
+        Route::put('/reports/{id}/reject', [ReportController::class, 'reject']);
+
+        Route::post('/points/add', [PointController::class, 'add']);
+        Route::post('/points/spend', [PointController::class, 'spend']);
 
         Route::post('/ctas/{id}/clear-voice-channel', [CtaController::class, 'clearVoiceChannel']);
         Route::post('/ctas', [CtaController::class, 'store']);

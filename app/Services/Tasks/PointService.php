@@ -2,10 +2,11 @@
 
 namespace App\Services\Tasks;
 
-use App\Models\UserPoint;
 use App\Models\PointTransaction;
-use Illuminate\Support\Facades\DB;
+use App\Models\UserPoint;
+use DomainException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 class PointService
 {
@@ -40,18 +41,27 @@ class PointService
 
     /**
      * Añadir puntos manualmente (solo oficiales).
-     * @throws \Exception
+     *
+     * @throws DomainException
      */
     public function addPoints(string $discordUserId, int $amount, string $reason, string $performedBy): void
     {
         if ($amount <= 0) {
-            throw new \Exception('El monto debe ser positivo.');
+            throw new DomainException('El monto debe ser positivo.');
         }
 
         DB::transaction(function () use ($discordUserId, $amount, $reason, $performedBy) {
-            $userPoint = UserPoint::firstOrNew(['discord_user_id' => $discordUserId]);
-            $userPoint->total_points += $amount;
-            $userPoint->save();
+            DB::table('user_points')->insertOrIgnore([
+                'discord_user_id' => $discordUserId,
+                'total_points' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $userPoint = UserPoint::query()
+                ->where('discord_user_id', $discordUserId)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $userPoint->increment('total_points', $amount);
 
             PointTransaction::create([
                 'discord_user_id' => $discordUserId,
@@ -64,22 +74,26 @@ class PointService
 
     /**
      * Gastar puntos (canje de recompensas, solo oficiales).
-     * @throws \Exception
+     *
+     * @throws DomainException
      */
     public function spendPoints(string $discordUserId, int $amount, string $reason, string $performedBy): void
     {
         if ($amount <= 0) {
-            throw new \Exception('El monto debe ser positivo.');
+            throw new DomainException('El monto debe ser positivo.');
         }
 
-        $userPoint = UserPoint::where('discord_user_id', $discordUserId)->first();
-        if (!$userPoint || $userPoint->total_points < $amount) {
-            throw new \Exception('Puntos insuficientes.');
-        }
+        DB::transaction(function () use ($discordUserId, $amount, $reason, $performedBy) {
+            $userPoint = UserPoint::query()
+                ->where('discord_user_id', $discordUserId)
+                ->lockForUpdate()
+                ->first();
 
-        DB::transaction(function () use ($userPoint, $discordUserId, $amount, $reason, $performedBy) {
-            $userPoint->total_points -= $amount;
-            $userPoint->save();
+            if (! $userPoint || $userPoint->total_points < $amount) {
+                throw new DomainException('Puntos insuficientes.');
+            }
+
+            $userPoint->increment('total_points', -$amount);
 
             PointTransaction::create([
                 'discord_user_id' => $discordUserId,

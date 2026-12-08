@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api\Bot;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Services\Tasks\ReportService;
 use App\Traits\DiscordRoleChecker;
-
+use DomainException;
+use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
@@ -22,8 +22,12 @@ class ReportController extends Controller
     /**
      * Listar reportes pendientes.
      */
-    public function pending()
+    public function pending(Request $request)
     {
+        if (! $request->user()?->can('review_reports')) {
+            return response()->json(['message' => 'Forbidden: No tienes permisos para revisar reportes.'], 403);
+        }
+
         $reports = $this->reportService->listPending();
 
         // Agregar nombre del personaje (si existe)
@@ -57,11 +61,11 @@ class ReportController extends Controller
                 'message' => 'Reporte creado exitosamente.',
                 'report_id' => $report->id,
             ], 201);
-        } catch (\Exception $e) {
+        } catch (DomainException $e) {
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),
-            ], 400);
+            ], 409);
         }
     }
 
@@ -76,7 +80,10 @@ class ReportController extends Controller
         ]);
 
         // Verificar permisos del revisor
-        if (!$this->isOfficer($validated['reviewer_discord_id'])) {
+        if (
+            ! $request->user()?->can('review_reports')
+            || ! $this->isOfficer($validated['reviewer_discord_id'], 'review_reports')
+        ) {
             return response()->json(['message' => 'Forbidden: No tienes permisos de oficial.'], 403);
         }
 
@@ -92,11 +99,11 @@ class ReportController extends Controller
                 'message' => 'Reporte aprobado correctamente.',
                 'report' => $report,
             ]);
-        } catch (\Exception $e) {
+        } catch (DomainException $e) {
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),
-            ], 400);
+            ], 409);
         }
     }
 
@@ -111,7 +118,10 @@ class ReportController extends Controller
         ]);
 
         // Verificar permisos del revisor
-        if (!$this->isOfficer($validated['reviewer_discord_id'])) {
+        if (
+            ! $request->user()?->can('review_reports')
+            || ! $this->isOfficer($validated['reviewer_discord_id'], 'review_reports')
+        ) {
             return response()->json(['message' => 'Forbidden: No tienes permisos de oficial.'], 403);
         }
 
@@ -127,11 +137,11 @@ class ReportController extends Controller
                 'message' => 'Reporte rechazado correctamente.',
                 'report' => $report,
             ]);
-        } catch (\Exception $e) {
+        } catch (DomainException $e) {
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),
-            ], 400);
+            ], 409);
         }
     }
 
@@ -142,6 +152,7 @@ class ReportController extends Controller
     {
         $report = $this->reportService->find($id);
         $report->personaje_name = $report->personaje->Name ?? $report->discord_user_id;
+
         return response()->json($report);
     }
 }

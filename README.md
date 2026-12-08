@@ -70,6 +70,32 @@ Panel central para oficiales con KPIs en tiempo real:
 *   **Discord Server**: Visualización de miembros del servidor, roles y vinculación con la web.
 *   **Gestión de Tareas**: Crear, editar y desactivar tareas de la comunidad.
 
+### 🤖 API de tareas, reportes y puntos
+
+La API para el bot de tareas usa autenticación Sanctum Bearer bajo el prefijo `/api/bot`.
+El token necesita las abilities `read` y `write` para usar todas las operaciones:
+
+| Ability | Método y ruta | Operación |
+| :--- | :--- | :--- |
+| `read` | `GET /api/bot/tasks` | Listar tareas activas |
+| `write` | `POST /api/bot/tasks` | Crear una tarea |
+| `write` | `PUT /api/bot/tasks/{id}` | Editar una tarea |
+| `write` | `DELETE /api/bot/tasks/{id}` | Desactivar una tarea |
+| `write` | `POST /api/bot/reports` | Enviar un reporte de tarea |
+| `read` | `GET /api/bot/reports/pending` | Listar reportes pendientes |
+| `write` | `PUT /api/bot/reports/{id}/approve` | Aprobar un reporte |
+| `write` | `PUT /api/bot/reports/{id}/reject` | Rechazar un reporte |
+| `read` | `GET /api/bot/ranking` | Consultar el ranking |
+| `read` | `GET /api/bot/points/{discord_user_id}` | Consultar puntos de un miembro |
+| `write` | `POST /api/bot/points/add` | Añadir puntos |
+| `write` | `POST /api/bot/points/spend` | Gastar puntos |
+| `read` | `GET /api/bot/points/history/{discord_user_id}` | Consultar movimientos de puntos |
+
+Además de las abilities del token, la cuenta web propietaria del token debe tener `manage_tasks`
+para crear, editar o desactivar tareas; `review_reports` para revisar reportes; y `manage_points`
+para consultar historiales o modificar puntos. Las aprobaciones y ajustes manuales también validan
+que el usuario de Discord indicado esté vinculado a una cuenta web con el permiso correspondiente.
+
 ### 📝 Blog Integrado
 *   Integración con la API de Google Blogger. Los artículos se renderizan en la web con la paleta de colores de Linhir y caché inteligente para optimizar el rendimiento.
 

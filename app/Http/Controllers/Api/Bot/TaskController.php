@@ -3,9 +3,8 @@
 namespace App\Http\Controllers\Api\Bot;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Services\Tasks\TaskService;
-use Illuminate\Validation\Rule;
+use Illuminate\Http\Request;
 
 class TaskController extends Controller
 {
@@ -22,6 +21,7 @@ class TaskController extends Controller
     public function index()
     {
         $tasks = $this->taskService->listActive();
+
         return response()->json($tasks);
     }
 
@@ -30,6 +30,10 @@ class TaskController extends Controller
      */
     public function store(Request $request)
     {
+        if (! $request->user()?->can('manage_tasks')) {
+            return response()->json(['message' => 'Forbidden: No tienes permisos para gestionar tareas.'], 403);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'points' => 'required|integer|min:1',
@@ -42,6 +46,7 @@ class TaskController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Tarea creada exitosamente.',
+            'id' => $task->id,
             'task' => $task,
         ], 201);
     }
@@ -51,6 +56,10 @@ class TaskController extends Controller
      */
     public function update(Request $request, int $id)
     {
+        if (! $request->user()?->can('manage_tasks')) {
+            return response()->json(['message' => 'Forbidden: No tienes permisos para gestionar tareas.'], 403);
+        }
+
         $validated = $request->validate([
             'name' => 'sometimes|string|max:255',
             'points' => 'sometimes|integer|min:1',
@@ -71,8 +80,12 @@ class TaskController extends Controller
     /**
      * Desactivar una tarea (soft delete).
      */
-    public function destroy(int $id)
+    public function destroy(Request $request, int $id)
     {
+        if (! $request->user()?->can('manage_tasks')) {
+            return response()->json(['message' => 'Forbidden: No tienes permisos para gestionar tareas.'], 403);
+        }
+
         $this->taskService->deactivate($id);
 
         return response()->json([
@@ -101,6 +114,7 @@ class TaskController extends Controller
     public function show(int $id)
     {
         $task = $this->taskService->find($id);
+
         return response()->json($task);
     }
 }
