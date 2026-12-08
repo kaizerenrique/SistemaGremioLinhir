@@ -7,7 +7,10 @@
 
     <div class="py-8">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            @livewire('modulo.admin.cta-composition-cleanup')
+            <div class="space-y-8">
+                @livewire('modulo.admin.cta-composition-cleanup')
+                @livewire('modulo.admin.bank-ledger-cleanup')
+            </div>
         </div>
     </div>
 </x-app-layout>
