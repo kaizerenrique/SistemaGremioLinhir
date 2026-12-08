@@ -24,9 +24,6 @@ class CtaEmbedBuilder
     /** Límite de Discord para el value de un field. */
     private const FIELD_VALUE_MAX = 1024;
 
-    /** Margen que reservamos para el sufijo "… y N más (ver en la web)". */
-    private const SAFE_SUFFIX_MARGIN = 60;
-
     /** Límite de Discord para el title. */
     private const TITLE_MAX = 256;
 
@@ -55,7 +52,7 @@ class CtaEmbedBuilder
         // ---------------------------------------------------------------
         // Construcción del listado de armas con truncado seguro
         // ---------------------------------------------------------------
-        [$armasText, $asignadas, $totalArmas] = self::buildWeaponsField($cta, $asignaciones);
+        [$armasFields, $asignadas, $totalArmas] = self::buildWeaponsFields($cta, $asignaciones);
 
         $isCancelled = $cta->status === 'cancelled';
         $isCompleted = $cta->status === 'completed';
@@ -95,7 +92,7 @@ class CtaEmbedBuilder
             'description' => $description,
             'color'       => $color,
             'timestamp'   => Carbon::now()->toIso8601String(),
-            'fields'      => [
+            'fields'      => array_merge([
                 [
                     'name'   => '⏰ Inicio',
                     'value'  => "<t:{$startTs}:F> (<t:{$startTs}:R>)",
@@ -111,15 +108,7 @@ class CtaEmbedBuilder
                     'value'  => Str::limit("{$cta->reminder_minutes} min antes", self::FIELD_VALUE_MAX - 3),
                     'inline' => true,
                 ],
-                [
-                    'name'   => Str::limit(
-                        "⚔️ Armas y asignación ({$asignadas}/{$totalArmas})",
-                        self::FIELD_VALUE_MAX - 3,
-                    ),
-                    'value'  => $armasText,
-                    'inline' => false,
-                ],
-            ],
+            ], $armasFields),
             'footer' => [
                 'text'     => Str::limit(
                     'Linhir · CTA gestionada por staff',
@@ -137,77 +126,78 @@ class CtaEmbedBuilder
     }
 
     // ================================================================== //
-    //                    LISTADO DE ARMAS (TRUNCADO)                      //
+    //                         LISTADO DE ARMAS                            //
     // ================================================================== //
 
     /**
-     * Construye el texto del field "Armas y asignación" respetando el límite
-     * de 1024 caracteres de Discord.
+     * Construye fields separados para que ninguna arma se pierda por el
+     * límite de 1024 caracteres por field de Discord.
      *
-     * Estrategia:
-     *   - Se ensambla línea por línea.
-     *   - Se detiene cuando añadir otra línea superaría
-     *     (1024 - SAFE_SUFFIX_MARGIN).
-     *   - Si no caben todas, añade "… y N más (ver en la web)".
-     *
-     * @return array{0: string, 1: int, 2: int} [texto, asignadas, total]
+     * @return array{0: array<int, array{name: string, value: string, inline: bool}>, 1: int, 2: int}
      */
-    private static function buildWeaponsField(Cta $cta, array $asignaciones): array
+    private static function buildWeaponsFields(Cta $cta, array $asignaciones): array
     {
-        $lineas     = [];
+        $lineas = [];
         $totalArmas = $cta->composition->weapons->count();
-        $asignadas  = 0;
+        $asignadas = 0;
 
         foreach ($cta->composition->weapons as $i => $w) {
-            $icono    = $w->weapon_icon ?? '•';
+            $icono = $w->weapon_icon ?? '•';
             $ocupante = $asignaciones[$w->id] ?? null;
-            if ($ocupante) $asignadas++;
+            if ($ocupante) {
+                $asignadas++;
+            }
 
             $estado = $ocupante
                 ? "🔒 **{$ocupante}**"
-                : "⚪ *disponible*";
+                : '⚪ *disponible*';
 
-            $lineas[] = "`" . str_pad((string)($i + 1), 2, ' ', STR_PAD_LEFT)
-                      . ".` {$icono} {$w->weapon_name} — {$estado}";
+            $lineas[] = '`'.str_pad((string) ($i + 1), 2, ' ', STR_PAD_LEFT)
+                      .".` {$icono} {$w->weapon_name} — {$estado}";
         }
 
         if (empty($lineas)) {
-            return ['*Sin armas definidas*', 0, 0];
+            return [[[
+                'name' => '⚔️ Armas y asignación (0/0)',
+                'value' => '*Sin armas definidas*',
+                'inline' => false,
+            ]], 0, 0];
         }
 
-        $maxLen = self::FIELD_VALUE_MAX - self::SAFE_SUFFIX_MARGIN;
-        $out    = [];
-        $len    = 0;
-        $shown  = 0;
-        $total  = count($lineas);
+        $chunks = [];
+        $current = '';
 
         foreach ($lineas as $linea) {
-            // +1 por el "\n" separador (excepto en la primera línea)
-            $extra = ($shown > 0 ? 1 : 0) + mb_strlen($linea);
+            $candidate = $current === '' ? $linea : "{$current}\n{$linea}";
 
-            if ($len + $extra > $maxLen) {
-                break;
+            if (mb_strlen($candidate) > self::FIELD_VALUE_MAX && $current !== '') {
+                $chunks[] = $current;
+                $current = $linea;
+            } else {
+                $current = $candidate;
             }
-
-            $out[] = $linea;
-            $len  += $extra;
-            $shown++;
         }
 
-        $texto = implode("\n", $out);
-
-        if ($shown < $total) {
-            $texto .= "\n… y **" . ($total - $shown) . "** más (ver en la web)";
+        if ($current !== '') {
+            $chunks[] = $current;
         }
 
-        // Red de seguridad final: si por alguna razón aún así se pasa (por
-        // ejemplo, por emojis compuestos que Discord cuenta distinto),
-        // truncamos bruto.
-        if (mb_strlen($texto) > self::FIELD_VALUE_MAX) {
-            $texto = mb_substr($texto, 0, self::FIELD_VALUE_MAX - 1) . '…';
+        $totalChunks = count($chunks);
+        $fields = [];
+
+        foreach ($chunks as $index => $texto) {
+            $continuation = $totalChunks > 1
+                ? ' ('.($index + 1).'/'.$totalChunks.')'
+                : '';
+
+            $fields[] = [
+                'name' => "⚔️ Armas y asignación ({$asignadas}/{$totalArmas}){$continuation}",
+                'value' => $texto,
+                'inline' => false,
+            ];
         }
 
-        return [$texto, $asignadas, $totalArmas];
+        return [$fields, $asignadas, $totalArmas];
     }
 
     // ================================================================== //

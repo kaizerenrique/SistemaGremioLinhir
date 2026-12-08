@@ -170,8 +170,36 @@
         </div>
     @endif
 
-    {{-- IMAGEN DESTACADA (Mismo código anterior) --}}
-    {{-- ... Puedes copiar la sección de la imagen del mensaje anterior, no tiene cambios ... --}}
+    {{-- IMAGEN DESTACADA --}}
+    <div class="bg-base-300 rounded-lg border border-base-300 p-6 space-y-4">
+        <div>
+            <x-label for="image" value="Imagen de la CTA (opcional)" />
+            <input id="image"
+                   type="file"
+                   wire:model="image"
+                   accept=".jpg,.jpeg,.png,.webp,.gif"
+                   class="mt-1 block w-full text-sm text-content-light file:mr-4 file:rounded-md file:border-0 file:bg-primary file:px-4 file:py-2 file:font-semibold file:text-white hover:file:bg-hover-primary">
+            <p class="mt-1 text-xs text-content-light/60">JPG, PNG, WEBP o GIF; máximo 5 MB.</p>
+            @error('image') <span class="text-error text-sm">{{ $message }}</span> @enderror
+        </div>
+
+        <div wire:loading wire:target="image" class="text-sm text-content-light/70">
+            Subiendo imagen…
+        </div>
+
+        @if ($image)
+            <div wire:loading.remove wire:target="image" class="space-y-2">
+                <img src="{{ $image->temporaryUrl() }}"
+                     alt="Vista previa de la imagen de la CTA"
+                     class="max-h-64 rounded-lg border border-base-300 object-contain">
+                <button type="button"
+                        wire:click="$set('image', null)"
+                        class="text-sm text-error hover:text-error/80">
+                    Quitar imagen
+                </button>
+            </div>
+        @endif
+    </div>
 
     {{-- ACCIONES --}}
     <div class="flex justify-end gap-2 pb-8">
