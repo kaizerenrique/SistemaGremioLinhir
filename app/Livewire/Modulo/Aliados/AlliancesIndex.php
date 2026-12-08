@@ -245,7 +245,7 @@ class AlliancesIndex extends Component
 
         // Verificar en Albion (con fallback por si la API falla al editar)
         $albionGuild = $lookup->findById($this->guild_id);
-        if (!$albionGuild) {
+        if (!$this->hasValidGuildData($albionGuild)) {
             if ($this->editingId) {
                 $existing = AlliedGuild::findOrFail($this->editingId);
                 $albionGuild = [
@@ -257,6 +257,11 @@ class AlliancesIndex extends Component
                 $this->errorMessage = 'Gremio no encontrado en Albion o la API no está disponible.';
                 return;
             }
+        }
+
+        if (!$this->hasValidGuildData($albionGuild)) {
+            $this->errorMessage = 'No se pudo validar la identidad del gremio. No se guardaron cambios.';
+            return;
         }
 
         // -------------------------------------------------------------
@@ -309,6 +314,14 @@ class AlliancesIndex extends Component
 
         $this->showModal = false;
         $this->resetForm();
+    }
+
+    private function hasValidGuildData(?array $guild): bool
+    {
+        return is_string($guild['id'] ?? null)
+            && trim($guild['id']) !== ''
+            && is_string($guild['name'] ?? null)
+            && trim($guild['name']) !== '';
     }
 
     // ================================================================
