@@ -212,6 +212,12 @@ Route::middleware([
             ->name('admin.dashboard');
     });
 
+    Route::get('/admin/configuraciones', function () {
+        abort_unless(auth()->user()->hasRole('Administrador'), 403);
+
+        return view('paginas.admin-configuraciones');
+    })->name('admin.configuraciones');
+
     // Calendario de cumpleaños
     Route::middleware('can:Ver Linhir')->group(function () {
         Route::get('/cumpleanos', fn () => view('paginas.cumpleanos'))

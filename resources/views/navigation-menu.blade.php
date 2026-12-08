@@ -182,6 +182,9 @@
                                     @role('Administrador')
                                         <x-dropdown-link
                                             href="{{ route('events.index') }}">{{ __('Módulo de eventos') }}</x-dropdown-link>
+                                        <x-dropdown-link href="{{ route('admin.configuraciones') }}">
+                                            Configuraciones administrativas
+                                        </x-dropdown-link>
                                     @endrole
 
                                     @can('manage_alliances')
@@ -474,6 +477,9 @@
                             @role('Administrador')
                                 <x-responsive-nav-link href="{{ route('events.index') }}" :active="request()->routeIs('events.*')">
                                     {{ __('Módulo de eventos') }}
+                                </x-responsive-nav-link>
+                                <x-responsive-nav-link href="{{ route('admin.configuraciones') }}" :active="request()->routeIs('admin.configuraciones')">
+                                    Configuraciones administrativas
                                 </x-responsive-nav-link>
                             @endrole
 
