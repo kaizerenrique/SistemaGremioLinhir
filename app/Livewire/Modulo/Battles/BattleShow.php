@@ -4,6 +4,7 @@ namespace App\Livewire\Modulo\Battles;
 
 use App\Models\Battle;
 use App\Models\KillEvent;
+use App\Services\Battles\LinhirLossesService;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
@@ -72,52 +73,9 @@ class BattleShow extends Component
             ->orderBy('timestamp', 'asc')
             ->get();
 
-        // LÓGICA DE EQUIPAMIENTO PERDIDO PARA LINHIR
-        $linhirGuildId = config('app.linhir_gremio_id');
-
-        // Filtramos los eventos donde la víctima es de Linhir
-        $linhirDeaths = $this->killEvents->where('victim_guild_id', $linhirGuildId);
-
-        $losses = [];
-        foreach ($linhirDeaths as $event) {
-            $playerName = $event->victim_name;
-
-            if (! isset($losses[$playerName])) {
-                $losses[$playerName] = [
-                    'name' => $playerName,
-                    'deaths' => 0,
-                    'items' => [],
-                ];
-            }
-
-            $losses[$playerName]['deaths']++;
-
-            // Agrupar por ítem real: variantes con el mismo nombre no se suman.
-            foreach ($event->victimEquipment as $equip) {
-                $itemKey = $equip->item_type;
-                $tier = $equip->item?->tier;
-                $enchantment = (int) ($equip->item?->enchantment_level ?? 0);
-
-                if (! isset($losses[$playerName]['items'][$itemKey])) {
-                    $losses[$playerName]['items'][$itemKey] = [
-                        'name' => $equip->item?->display_name ?? $equip->item_type,
-                        'label' => ($tier !== null ? 'T'.$tier : '')
-                            .($enchantment > 0 ? '.'.$enchantment : ''),
-                        'count' => 0,
-                        'image' => $equip->item?->image_url,
-                        'tier' => $tier,
-                    ];
-                }
-
-                $losses[$playerName]['items'][$itemKey]['count'] += $equip->count;
-            }
-        }
-
-        // Ordenamos por cantidad de muertes (de mayor a menor)
-        uasort($losses, fn ($a, $b) => $b['deaths'] <=> $a['deaths']);
-
-        // Convertimos a array
-        $this->linhirLosses = array_values($losses);
+        // Equipo perdido por miembros de Linhir (lógica compartida con el reporte multi).
+        $this->linhirLosses = app(LinhirLossesService::class)
+            ->forBattles([(int) $this->battleId])['players'];
     }
 
     public function render()

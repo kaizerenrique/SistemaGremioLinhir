@@ -61,7 +61,7 @@
     {{-- (El resto del archivo se mantiene exactamente igual a tu versión anterior: KPIs, Tablas, etc.) --}}
     
     {{-- KPIs PRINCIPALES --}}
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
         <div class="bg-base-300 p-4 rounded-lg border border-primary/30">
             <div class="text-xs uppercase text-content-light/60">Kills totales</div>
             <div class="text-3xl font-bold text-primary mt-1">{{ number_format($totals['kill_events'], 0, ',', '.') }}</div>
@@ -83,6 +83,11 @@
                 {{ $totals['kdr'] !== null ? number_format($totals['kdr'], 2) : '—' }}
             </div>
             <div class="text-xs text-content-light/50 mt-1">{{ $totals['avg_deaths_player'] }} muertes/jugador</div>
+        </div>
+        <div class="bg-base-300 p-4 rounded-lg border border-error/30">
+            <div class="text-xs uppercase text-content-light/60">Bajas de Linhir</div>
+            <div class="text-3xl font-bold text-error mt-1">{{ number_format($totals['linhir_deaths'] ?? 0, 0, ',', '.') }}</div>
+            <div class="text-xs text-content-light/50 mt-1">{{ $totals['linhir_members'] ?? 0 }} miembros afectados</div>
         </div>
     </div>
 
@@ -194,6 +199,74 @@
                 </tbody>
             </table>
         </div>
+    </div>
+
+    {{-- EQUIPAMIENTO PERDIDO POR LINHIR (CONCATENADO) --}}
+    <div class="bg-base-300 p-4 rounded-lg border border-base-300 mb-6">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-4 border-b border-primary/20 pb-2">
+            <h3 class="text-xl font-semibold text-content-accent">🛡️ Equipamiento Perdido por Linhir</h3>
+            <span class="text-xs text-content-light/50">
+                {{ $totals['linhir_deaths'] ?? 0 }} muertes ·
+                {{ $totals['linhir_members'] ?? 0 }} miembros ·
+                {{ $totals['linhir_battles'] ?? 0 }} sesiones con bajas
+            </span>
+        </div>
+
+        @if(empty($linhirLosses))
+            <div class="text-center text-content-light/60 py-6">
+                <p class="text-sm">Ningún miembro de Linhir perdió equipo en las batallas seleccionadas.</p>
+            </div>
+        @else
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                @foreach($linhirLosses as $loss)
+                    <div wire:key="linhir-loss-{{ $loss['victim_id'] }}" class="bg-base-200/50 rounded-lg border border-base-300 p-4">
+                        <div class="flex justify-between items-start gap-2 mb-2">
+                            <div>
+                                <span class="font-bold text-content-light text-lg">{{ $loss['name'] }}</span>
+                                <div class="text-xs text-content-light/60 mt-1">
+                                    @foreach($loss['battles'] as $battleId)
+                                        <a href="{{ route('battles.show', $battleId) }}" class="text-primary hover:underline">
+                                            #{{ $battleId }}
+                                        </a>{{ ! $loop->last ? ' · ' : '' }}
+                                    @endforeach
+                                </div>
+                            </div>
+                            <span class="bg-error/20 text-error px-2 py-1 rounded text-xs font-bold whitespace-nowrap">
+                                {{ $loss['deaths'] }} {{ $loss['deaths'] === 1 ? 'muerte' : 'muertes' }}
+                            </span>
+                        </div>
+
+                        <div class="flex flex-wrap gap-2">
+                            @forelse($loss['items'] as $data)
+                                <div class="relative group">
+                                    <div class="w-12 h-12 bg-base-300 rounded border border-base-300 flex items-center justify-center p-1">
+                                        @if($data['image'])
+                                            <img src="{{ $data['image'] }}" alt="{{ $data['name'] }}" class="w-full h-full object-contain">
+                                        @else
+                                            <span class="text-[10px] text-center leading-tight">{{ $data['name'] }}</span>
+                                        @endif
+                                    </div>
+
+                                    @if($data['count'] > 1)
+                                        <span class="absolute -top-1 -right-1 bg-primary text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shadow">
+                                            x{{ $data['count'] }}
+                                        </span>
+                                    @endif
+
+                                    <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block z-10">
+                                        <div class="bg-base-100 text-content-light text-xs px-2 py-1 rounded shadow-lg whitespace-nowrap border border-base-300">
+                                            {{ $data['label'] ? $data['label'].' ' : '' }}{{ $data['name'] }}
+                                        </div>
+                                    </div>
+                                </div>
+                            @empty
+                                <span class="text-xs text-content-light/60">Sin equipo registrado.</span>
+                            @endforelse
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
     </div>
 
     {{-- TABLA DE JUGADORES AGREGADA --}}

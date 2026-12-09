@@ -45,7 +45,7 @@ El sistema cuenta con un ecosistema avanzado para analizar el rendimiento en PvP
 
 1.  **Listado de Batallas y Detalle**: Análisis de kills, daño, curación y desglose por gremio/alianza.
 2.  **Equipamiento Perdido (Gear Loss Tracker)**: Extrae de los `KillEvents` qué ítems exactos perdió cada miembro de Linhir en una batalla, agrupándolos con sus íconos y cantidades (Tier y Encantamiento).
-3.  **Reporte Multi-Batalla (Campañas)**: Selección manual de múltiples reportes para concatenarlos. Deduplica jugadores (por su `player_id`), sumando sus kills y muertes a lo largo de varios días o sesiones, calculando bajas-únicas vs muertes-evento.
+3.  **Reporte Multi-Batalla (Campañas)**: Selección manual de múltiples reportes para concatenarlos. Deduplica jugadores (por su `player_id`), sumando sus kills y muertes a lo largo de varios días o sesiones, calculando bajas-únicas vs muertes-evento. Incluye el bloque *Equipamiento Perdido por Linhir* concatenado por miembro, con los ítems agrupados por ítem real y su tier/encantamiento.
 4.  **Análisis de Guerra H2H (Head-to-Head)**: Panel para seleccionar un rango de fechas y un gremio enemigo. Cruza los `KillEvents` para determinar:
     *   Kills de Linhir vs Kills del Enemigo.
     *   Avg IP en el intercambio.
