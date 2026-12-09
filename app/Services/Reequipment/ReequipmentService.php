@@ -85,16 +85,30 @@ class ReequipmentService
                     ->where('Id_albion', $event->victim_id)
                     ->where('GuildId', config('app.linhir_gremio_id'))
                     ->where('miembro', true)
-                    ->where(function ($query) use ($requestedForDiscordId) {
-                        $query->where('discord_user_id', $requestedForDiscordId)
-                            ->orWhereHas('user.authProviders', fn ($providerQuery) => $providerQuery
-                                ->where('provider', 'discord')
-                                ->where('provider_id', $requestedForDiscordId));
-                    })
+                    ->with('user.authProviders')
                     ->first();
 
                 if (! $character) {
-                    throw new DomainException('El personaje de esta muerte no está vinculado a un miembro activo de Linhir.');
+                    throw new DomainException('El personaje de esta muerte no pertenece a un miembro activo de Linhir.');
+                }
+
+                $characterDiscordId = $character->discord_user_id
+                    ?: $character->user?->authProviders()
+                        ->where('provider', 'discord')
+                        ->value('provider_id');
+
+                if (! $characterDiscordId) {
+                    throw new DomainException(
+                        'El personaje de esta muerte no está vinculado a una cuenta de Discord. '
+                        .'Vincula tu cuenta para solicitar el reequipo.'
+                    );
+                }
+
+                if ((string) $characterDiscordId !== (string) $requestedForDiscordId) {
+                    throw new DomainException(
+                        'Esta muerte no corresponde a tu personaje. '
+                        .'Solo la persona afectada o un oficial puede solicitar el reequipo.'
+                    );
                 }
 
                 $reequipmentRequest = ReequipmentRequest::create([

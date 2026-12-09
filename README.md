@@ -113,13 +113,16 @@ permiso a los roles existentes.
 
 El bot utiliza autenticación Sanctum Bearer con las abilities `read` y `write`. Las muertes se
 ofrecen para reequipo cuando pertenecen al gremio configurado en `LINHIR_GREMIO_ID` y tienen equipo
-de víctima. Se detectan tanto las muertes dentro de batallas (`app:sync-battles`) como los
+de víctima. Los nombres de los ítems se publican en español: `app:sync-item-names` completa
+`localized_names` desde el catálogo público de Albion y usa la API oficial como respaldo. Se detectan tanto las muertes dentro de batallas (`app:sync-battles`) como los
 enfrentamientos que Albion no registra como batalla (`app:sync-kill-events`, que consulta las
 muertes recientes de los miembros en tandas rotativas). La solicitud se identifica por el ID del
 evento de Albion y no puede duplicarse. El botón de Discord debe enviar el ID de Discord del usuario
 que lo pulsó; Linhir valida que tenga vinculado al personaje muerto. Solicitar para otra persona
-requiere que el actor tenga `manage_reequipments`; si un oficial pulsa el botón sin indicar el
-destinatario, la web resuelve automáticamente el Discord del personaje fallecido.
+requiere que el actor tenga `manage_reequipments` o uno de los roles Administrador, Oficial o
+Sub-Oficial. El bot verifica el rol de Discord antes de actuar y envía `actor_is_officer`; la web
+acepta esa confirmación porque el endpoint solo es accesible con el token del bot. Si un oficial
+pulsa el botón sin indicar el destinatario, la web resuelve el Discord del personaje fallecido.
 
 La sincronización con Albion se serializa con un lock de caché y reintenta ante respuestas
 `429`/`5xx`; además, un fallo puntual ya no cancela el resto del lote de batallas. Es obligatorio
@@ -204,6 +207,7 @@ El sistema utiliza el programador de tareas de Laravel (`routes/console.php`):
 | `app:integrantes-de-linhir` | Cada hora | Sincroniza miembros y estadísticas de por vida (PVE, PVP, etc.). |
 | `app:sync-battles` | Cada 30 min | Busca y encola nuevas batallas para procesarlas. |
 | `app:sync-kill-events` | Cada 30 min | Detecta muertes recientes de Linhir, incluyendo enfrentamientos sin batalla. |
+| `app:sync-item-names` | Diario | Completa los nombres en español de los ítems usados en los reequipos. |
 | `app:update-especialidades-semanales` | Cada hora | Calcula la ganancia semanal de fama por especialidad. |
 | `app:fama_update` | Cada hora | Actualiza la fama PvE y PvP semanal. |
 | `app:update-gold-price` | Cada hora | Guarda el precio actual del Oro. |

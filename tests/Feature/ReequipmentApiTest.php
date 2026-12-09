@@ -124,10 +124,11 @@ class ReequipmentApiTest extends TestCase
             'event_id' => $event->id,
             'actor_discord_user_id' => 'discord-other',
         ])
-            ->assertStatus(409)
+            ->assertForbidden()
             ->assertJsonPath(
                 'message',
-                'El personaje de esta muerte no está vinculado a un miembro activo de Linhir.'
+                'Esta muerte no corresponde a tu personaje. '
+                .'Solo la persona afectada o un oficial puede solicitar el reequipo.'
             );
 
         $this->assertDatabaseCount('reequipment_requests', 0);
@@ -531,6 +532,81 @@ class ReequipmentApiTest extends TestCase
             'kill_event_id' => 190001,
             'item_type' => 'T6_HEAD_CLOTH_SET1',
         ]);
+    }
+
+    public function test_officer_role_without_the_permission_can_manage_requests(): void
+    {
+        $event = $this->createDeath(1451);
+        $this->createCharacter($event, 'discord-member');
+
+        $officer = User::factory()->create();
+        $officer->assignRole(Role::findOrCreate('Oficial', 'web'));
+        $this->linkDiscordAccount($officer, 'discord-role-officer');
+        Sanctum::actingAs($officer, ['read', 'write']);
+
+        $this->postJson('/api/bot/reequipments/requests', [
+            'event_id' => $event->id,
+            'actor_discord_user_id' => 'discord-role-officer',
+            'requested_for_discord_user_id' => 'discord-member',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('request.requested_by_discord_user_id', 'discord-role-officer');
+    }
+
+    public function test_bot_can_assert_officer_for_an_unlinked_officer(): void
+    {
+        $event = $this->createDeath(1461);
+        $this->createCharacter($event, 'discord-member');
+
+        $this->postJson('/api/bot/reequipments/requests', [
+            'event_id' => $event->id,
+            'actor_discord_user_id' => 'discord-unlinked-officer',
+            'requested_for_discord_user_id' => 'discord-member',
+            'actor_is_officer' => true,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('request.requested_by_discord_user_id', 'discord-unlinked-officer');
+
+        $this->postJson('/api/bot/reequipments/requests', [
+            'event_id' => $event->id,
+            'actor_discord_user_id' => 'discord-unlinked-member',
+            'requested_for_discord_user_id' => 'discord-member',
+        ])->assertForbidden();
+
+        $request = ReequipmentRequest::where('kill_event_id', $event->id)->firstOrFail();
+
+        $this->postJson("/api/bot/reequipments/requests/{$request->id}/approve", [
+            'actor_discord_user_id' => 'discord-unlinked-officer',
+            'actor_is_officer' => true,
+        ])
+            ->assertOk()
+            ->assertJsonPath('request.status', 'approved');
+
+        $this->getJson('/api/bot/reequipments/requests/pending?reviewer_discord_user_id=discord-unlinked-officer&reviewer_is_officer=1')
+            ->assertOk()
+            ->assertJsonPath('success', true);
+    }
+
+    public function test_unlinked_character_reports_the_linking_requirement(): void
+    {
+        $event = $this->createDeath(1471);
+        Personaje::create([
+            'Name' => $event->victim_name,
+            'Id_albion' => $event->victim_id,
+            'GuildId' => 'linhir-guild',
+            'miembro' => true,
+        ]);
+
+        $this->postJson('/api/bot/reequipments/requests', [
+            'event_id' => $event->id,
+            'actor_discord_user_id' => 'discord-member',
+        ])
+            ->assertStatus(409)
+            ->assertJsonPath(
+                'message',
+                'El personaje de esta muerte no está vinculado a una cuenta de Discord. '
+                .'Vincula tu cuenta para solicitar el reequipo.'
+            );
     }
 
     private function createDeath(

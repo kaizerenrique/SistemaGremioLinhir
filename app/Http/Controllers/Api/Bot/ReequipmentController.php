@@ -4,17 +4,18 @@ namespace App\Http\Controllers\Api\Bot;
 
 use App\Http\Controllers\Controller;
 use App\Models\KillEvent;
+use App\Services\Reequipment\ReequipmentAccess;
 use App\Services\Reequipment\ReequipmentService;
-use App\Traits\DiscordRoleChecker;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class ReequipmentController extends Controller
 {
-    use DiscordRoleChecker;
-
-    public function __construct(private ReequipmentService $reequipmentService) {}
+    public function __construct(
+        private ReequipmentService $reequipmentService,
+        private ReequipmentAccess $reequipmentAccess,
+    ) {}
 
     public function pendingAnnouncements(): JsonResponse
     {
@@ -79,23 +80,37 @@ class ReequipmentController extends Controller
             'event_id' => 'required|integer',
             'actor_discord_user_id' => 'required|string|max:32',
             'requested_for_discord_user_id' => 'nullable|string|max:32',
+            'actor_is_officer' => 'sometimes|boolean',
         ]);
 
         $actorId = $validated['actor_discord_user_id'];
-        $actorIsOfficer = $this->isOfficer($actorId, 'manage_reequipments');
+        $actorIsOfficer = $this->isOfficer($request, $actorId, 'actor_is_officer');
 
         $requestedFor = $validated['requested_for_discord_user_id'] ?? null;
+        $victimDiscordId = null;
 
         if ($requestedFor === null) {
-            // Si un oficial pulsa el botón sin indicar a quién corresponde,
-            // se resuelve el Discord vinculado al personaje fallecido.
-            $requestedFor = $actorIsOfficer
-                ? ($this->reequipmentService->victimDiscordIdForEvent($validated['event_id']) ?? $actorId)
-                : $actorId;
+            // Se resuelve el Discord vinculado al personaje fallecido para poder
+            // distinguir una solicitud propia de una gestión de oficial.
+            $victimDiscordId = $this->reequipmentService->victimDiscordIdForEvent($validated['event_id']);
+
+            if ($victimDiscordId !== null) {
+                $requestedFor = $victimDiscordId;
+            } elseif ($actorIsOfficer) {
+                return response()->json([
+                    'message' => 'El personaje de esta muerte no está vinculado a una cuenta de Discord. '
+                        .'Pide al miembro que vincule su cuenta e inténtalo de nuevo.',
+                ], 409);
+            } else {
+                $requestedFor = $actorId;
+            }
         }
 
         if ($requestedFor !== $actorId && ! $actorIsOfficer) {
-            return response()->json(['message' => 'No tienes permiso para solicitar en nombre de otro miembro.'], 403);
+            return response()->json([
+                'message' => 'Esta muerte no corresponde a tu personaje. '
+                    .'Solo la persona afectada o un oficial puede solicitar el reequipo.',
+            ], 403);
         }
 
         try {
@@ -119,9 +134,10 @@ class ReequipmentController extends Controller
     {
         $validated = $request->validate([
             'reviewer_discord_user_id' => 'required|string|max:32',
+            'reviewer_is_officer' => 'sometimes|boolean',
         ]);
 
-        if (! $this->isOfficer($validated['reviewer_discord_user_id'], 'manage_reequipments')) {
+        if (! $this->isOfficer($request, $validated['reviewer_discord_user_id'], 'reviewer_is_officer')) {
             return response()->json(['message' => 'No tienes permiso para revisar solicitudes de reequipo.'], 403);
         }
 
@@ -136,9 +152,10 @@ class ReequipmentController extends Controller
         $validated = $request->validate([
             'actor_discord_user_id' => 'required|string|max:32',
             'notes' => 'nullable|string|max:2000',
+            'actor_is_officer' => 'sometimes|boolean',
         ]);
 
-        if (! $this->isOfficer($validated['actor_discord_user_id'], 'manage_reequipments')) {
+        if (! $this->isOfficer($request, $validated['actor_discord_user_id'], 'actor_is_officer')) {
             return response()->json(['message' => 'No tienes permiso para aprobar solicitudes de reequipo.'], 403);
         }
 
@@ -161,9 +178,10 @@ class ReequipmentController extends Controller
         $validated = $request->validate([
             'actor_discord_user_id' => 'required|string|max:32',
             'reason' => 'required|string|max:2000',
+            'actor_is_officer' => 'sometimes|boolean',
         ]);
 
-        if (! $this->isOfficer($validated['actor_discord_user_id'], 'manage_reequipments')) {
+        if (! $this->isOfficer($request, $validated['actor_discord_user_id'], 'actor_is_officer')) {
             return response()->json(['message' => 'No tienes permiso para rechazar solicitudes de reequipo.'], 403);
         }
 
@@ -186,9 +204,10 @@ class ReequipmentController extends Controller
         $validated = $request->validate([
             'actor_discord_user_id' => 'required|string|max:32',
             'notes' => 'nullable|string|max:2000',
+            'actor_is_officer' => 'sometimes|boolean',
         ]);
 
-        if (! $this->isOfficer($validated['actor_discord_user_id'], 'manage_reequipments')) {
+        if (! $this->isOfficer($request, $validated['actor_discord_user_id'], 'actor_is_officer')) {
             return response()->json(['message' => 'No tienes permiso para confirmar entregas de reequipo.'], 403);
         }
 
@@ -204,5 +223,10 @@ class ReequipmentController extends Controller
         }
 
         return response()->json(['success' => true, 'request' => $updated]);
+    }
+
+    private function isOfficer(Request $request, string $discordUserId, string $flag): bool
+    {
+        return $request->boolean($flag) || $this->reequipmentAccess->allowsDiscordId($discordUserId);
     }
 }

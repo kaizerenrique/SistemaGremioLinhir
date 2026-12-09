@@ -68,6 +68,13 @@ Schedule::command('app:sync-kill-events --members=130 --hours=12')
     ->onOneServer()
     ->description('Sincronizar muertes recientes de Linhir para reequipos');
 
+// Traduce los nombres de los ítems para los anuncios de reequipo.
+Schedule::command('app:sync-item-names --api-limit=50')
+    ->dailyAt('04:20')
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->description('Sincronizar nombres en español de los ítems');
+
 Schedule::command(SyncDiscordRoles::class)
     ->hourly() // o cada 30 minutos si lo deseas
     ->withoutOverlapping()
