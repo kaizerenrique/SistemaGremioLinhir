@@ -65,6 +65,10 @@ class KillEventSyncService
         }
 
         if ($battleId !== null) {
+            // Las víctimas y asesinos no siempre aparecen en Participants,
+            // pero el evento sí trae su AverageItemPower.
+            $this->mergeParticipant($battleId, $killer);
+            $this->mergeParticipant($battleId, $victim);
             $this->syncParticipants($battleId, $event['Participants'] ?? null);
         }
 
@@ -87,22 +91,45 @@ class KillEventSyncService
             }
 
             $this->registerParticipantGuild($participant);
+            $this->mergeParticipant($battleId, $participant, withCombatStats: true);
+        }
+    }
 
-            BattleParticipant::updateOrCreate(
-                [
-                    'battle_id' => $battleId,
-                    'player_id' => $participant['Id'],
-                ],
-                [
-                    'player_name' => $participant['Name'] ?? 'Desconocido',
-                    'guild_id' => $participant['GuildId'] ?: null,
-                    'alliance_id' => $participant['AllianceId'] ?: null,
-                    'average_item_power' => $participant['AverageItemPower'] ?? 0,
-                    'damage_done' => $participant['DamageDone'] ?? 0,
-                    'support_healing_done' => $participant['SupportHealingDone'] ?? 0,
-                ]
+    /**
+     * Crea o actualiza un participante conservando el mayor valor de cada
+     * métrica, para no borrar datos válidos con ceros de otros eventos.
+     */
+    private function mergeParticipant(int $battleId, array $player, bool $withCombatStats = false): void
+    {
+        if (empty($player['Id'])) {
+            return;
+        }
+
+        $row = BattleParticipant::firstOrNew([
+            'battle_id' => $battleId,
+            'player_id' => $player['Id'],
+        ]);
+
+        $row->player_name = $player['Name'] ?? $row->player_name ?? 'Desconocido';
+        $row->guild_id = ($player['GuildId'] ?? null) ?: $row->guild_id;
+        $row->alliance_id = ($player['AllianceId'] ?? null) ?: $row->alliance_id;
+        $row->average_item_power = max(
+            (float) $row->average_item_power,
+            (float) ($player['AverageItemPower'] ?? 0)
+        );
+
+        if ($withCombatStats) {
+            $row->damage_done = max(
+                (float) $row->damage_done,
+                (float) ($player['DamageDone'] ?? 0)
+            );
+            $row->support_healing_done = max(
+                (float) $row->support_healing_done,
+                (float) ($player['SupportHealingDone'] ?? 0)
             );
         }
+
+        $row->save();
     }
 
     /**
@@ -162,8 +189,14 @@ class KillEventSyncService
                 ->where('player_role', $role)
                 ->delete();
 
-            foreach ($rows as $row) {
-                KillEventEquipment::create($row);
+            if ($rows !== []) {
+                // El upsert con la llave única evita duplicados si dos procesos
+                // sincronizan el mismo evento a la vez.
+                KillEventEquipment::query()->upsert(
+                    $rows,
+                    ['kill_event_id', 'player_role', 'slot'],
+                    ['item_type', 'count', 'quality']
+                );
             }
         });
     }

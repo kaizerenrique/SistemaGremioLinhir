@@ -12,6 +12,7 @@ use App\Models\Personaje;
 use App\Models\ReequipmentRequest;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Albion\KillEventSyncService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -676,6 +677,129 @@ class ReequipmentApiTest extends TestCase
             'support_healing_done' => 4321,
             'kills' => 1,
         ]);
+    }
+
+    public function test_equipment_table_has_a_unique_slot_guard(): void
+    {
+        $this->assertTrue(Schema::hasIndex('kill_event_equipment', 'kee_event_role_slot_unique'));
+    }
+
+    public function test_equipment_sync_is_idempotent_per_slot(): void
+    {
+        $event = [
+            'EventId' => 188001,
+            'TimeStamp' => now()->toIso8601String(),
+            'Killer' => [
+                'Id' => 'killer-id',
+                'Name' => 'Killer',
+                'GuildId' => null,
+                'AllianceId' => null,
+                'Equipment' => [],
+            ],
+            'Victim' => [
+                'Id' => 'victim-id',
+                'Name' => 'Victim',
+                'GuildId' => 'linhir-guild',
+                'AllianceId' => null,
+                'Equipment' => [
+                    'Head' => ['Type' => 'T6_HEAD_CLOTH_SET1', 'Count' => 1, 'Quality' => 2],
+                    'MainHand' => ['Type' => 'T6_2H_AXE', 'Count' => 1, 'Quality' => 1],
+                ],
+            ],
+            'numberOfParticipants' => 2,
+            'groupMemberCount' => 1,
+            'KillArea' => 'Black Zone',
+        ];
+
+        $service = app(KillEventSyncService::class);
+        $service->store($event, null);
+        $service->store($event, null);
+
+        $this->assertDatabaseCount('kill_event_equipment', 2);
+        $duplicates = \Illuminate\Support\Facades\DB::table('kill_event_equipment')
+            ->selectRaw('kill_event_id, player_role, slot, count(*) as c')
+            ->groupBy('kill_event_id', 'player_role', 'slot')
+            ->having('c', '>', 1)
+            ->count();
+
+        $this->assertSame(0, $duplicates);
+    }
+
+    public function test_participant_metrics_keep_the_highest_value_across_events(): void
+    {
+        Battle::create([
+            'id' => 189000,
+            'start_time' => now()->subHour(),
+            'end_time' => now(),
+            'timeout' => now(),
+            'total_fame' => 1000,
+            'total_kills' => 2,
+            'events_synced_at' => now(),
+        ]);
+
+        $service = app(KillEventSyncService::class);
+        $base = [
+            'EventId' => 189001,
+            'TimeStamp' => now()->toIso8601String(),
+            'Killer' => ['Id' => 'k', 'Name' => 'K', 'GuildId' => null, 'AllianceId' => null, 'Equipment' => []],
+            'Victim' => ['Id' => 'v', 'Name' => 'V', 'GuildId' => 'linhir-guild', 'AllianceId' => null, 'Equipment' => []],
+            'numberOfParticipants' => 2,
+            'groupMemberCount' => 1,
+            'KillArea' => 'Black Zone',
+        ];
+
+        $service->store($base + ['Participants' => [[
+            'Id' => 'p1', 'Name' => 'P1', 'GuildId' => 'linhir-guild', 'AllianceId' => null,
+            'AverageItemPower' => 1500, 'DamageDone' => 9000, 'SupportHealingDone' => 400,
+        ]]], 189000);
+
+        $service->store(['EventId' => 189002] + $base + ['Participants' => [[
+            'Id' => 'p1', 'Name' => 'P1', 'GuildId' => 'linhir-guild', 'AllianceId' => null,
+            'AverageItemPower' => 0, 'DamageDone' => 0, 'SupportHealingDone' => 1200,
+        ]]], 189000);
+
+        $row = \App\Models\BattleParticipant::where('battle_id', 189000)->where('player_id', 'p1')->firstOrFail();
+
+        $this->assertSame(1500.0, (float) $row->average_item_power);
+        $this->assertSame(9000.0, (float) $row->damage_done);
+        $this->assertSame(1200.0, (float) $row->support_healing_done);
+    }
+
+    public function test_victim_item_power_is_saved_even_if_missing_from_participants(): void
+    {
+        Battle::create([
+            'id' => 189100,
+            'start_time' => now()->subHour(),
+            'end_time' => now(),
+            'timeout' => now(),
+            'total_fame' => 100,
+            'total_kills' => 1,
+            'events_synced_at' => now(),
+        ]);
+
+        app(KillEventSyncService::class)->store([
+            'EventId' => 189101,
+            'TimeStamp' => now()->toIso8601String(),
+            'Killer' => [
+                'Id' => 'killer-z', 'Name' => 'Killer Z', 'GuildId' => null,
+                'AllianceId' => null, 'AverageItemPower' => 1304.79, 'Equipment' => [],
+            ],
+            'Victim' => [
+                'Id' => 'victim-z', 'Name' => 'Victim Z', 'GuildId' => 'linhir-guild',
+                'AllianceId' => null, 'AverageItemPower' => 1185.33, 'Equipment' => [],
+            ],
+            'numberOfParticipants' => 2,
+            'groupMemberCount' => 1,
+            'KillArea' => 'Black Zone',
+            'Participants' => [],
+        ], 189100);
+
+        $victim = \App\Models\BattleParticipant::where('battle_id', 189100)
+            ->where('player_id', 'victim-z')
+            ->firstOrFail();
+
+        $this->assertSame(1185.33, (float) $victim->average_item_power);
+        $this->assertSame('Victim Z', $victim->player_name);
     }
 
     private function createDeath(

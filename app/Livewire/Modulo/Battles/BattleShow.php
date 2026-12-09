@@ -2,22 +2,31 @@
 
 namespace App\Livewire\Modulo\Battles;
 
-use Livewire\Component;
 use App\Models\Battle;
 use App\Models\KillEvent;
 use Illuminate\Support\Facades\DB;
+use Livewire\Component;
 
 class BattleShow extends Component
 {
     public $battleId;
+
     public $battle;
+
     public $participants;
+
     public $killEvents;
+
     public $linhirLosses = []; // Propiedad correcta
+
     public $topKills = null;
+
     public $topHeals = null;
+
     public $topDamage = null;
+
     public $topKillFame = null;
+
     public $guildFilter = 'all';
 
     protected $queryString = [
@@ -73,34 +82,39 @@ class BattleShow extends Component
         foreach ($linhirDeaths as $event) {
             $playerName = $event->victim_name;
 
-            if (!isset($losses[$playerName])) {
+            if (! isset($losses[$playerName])) {
                 $losses[$playerName] = [
                     'name' => $playerName,
                     'deaths' => 0,
-                    'items' => []
+                    'items' => [],
                 ];
             }
 
             $losses[$playerName]['deaths']++;
 
-            // Agrupar los ítems perdidos
+            // Agrupar por ítem real: variantes con el mismo nombre no se suman.
             foreach ($event->victimEquipment as $equip) {
-                $itemName = $equip->item ? $equip->item->display_name : $equip->item_type;
-                $imageUrl = $equip->item ? $equip->item->image_url : null;
+                $itemKey = $equip->item_type;
+                $tier = $equip->item?->tier;
+                $enchantment = (int) ($equip->item?->enchantment_level ?? 0);
 
-                if (!isset($losses[$playerName]['items'][$itemName])) {
-                    $losses[$playerName]['items'][$itemName] = [
+                if (! isset($losses[$playerName]['items'][$itemKey])) {
+                    $losses[$playerName]['items'][$itemKey] = [
+                        'name' => $equip->item?->display_name ?? $equip->item_type,
+                        'label' => ($tier !== null ? 'T'.$tier : '')
+                            .($enchantment > 0 ? '.'.$enchantment : ''),
                         'count' => 0,
-                        'image' => $imageUrl,
-                        'tier'  => $equip->item ? $equip->item->tier : 0,
+                        'image' => $equip->item?->image_url,
+                        'tier' => $tier,
                     ];
                 }
-                $losses[$playerName]['items'][$itemName]['count'] += $equip->count;
+
+                $losses[$playerName]['items'][$itemKey]['count'] += $equip->count;
             }
         }
 
         // Ordenamos por cantidad de muertes (de mayor a menor)
-        uasort($losses, fn($a, $b) => $b['deaths'] <=> $a['deaths']);
+        uasort($losses, fn ($a, $b) => $b['deaths'] <=> $a['deaths']);
 
         // Convertimos a array
         $this->linhirLosses = array_values($losses);

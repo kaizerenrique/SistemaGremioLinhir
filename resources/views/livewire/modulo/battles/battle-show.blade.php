@@ -267,14 +267,14 @@
                         
                         <!-- Lista de ítems perdidos -->
                         <div class="flex flex-wrap gap-2">
-                            @foreach($loss['items'] as $itemName => $data)
+                            @foreach($loss['items'] as $data)
                                 <div class="relative group">
                                     <!-- Icono del ítem -->
                                     <div class="w-12 h-12 bg-base-300 rounded border border-base-300 flex items-center justify-center p-1">
                                         @if($data['image'])
-                                            <img src="{{ $data['image'] }}" alt="{{ $itemName }}" class="w-full h-full object-contain">
+                                            <img src="{{ $data['image'] }}" alt="{{ $data['name'] }}" class="w-full h-full object-contain">
                                         @else
-                                            <span class="text-[10px] text-center leading-tight">{{ $itemName }}</span>
+                                            <span class="text-[10px] text-center leading-tight">{{ $data['name'] }}</span>
                                         @endif
                                     </div>
                                     
@@ -288,7 +288,7 @@
                                     <!-- Tooltip con el nombre -->
                                     <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block z-10">
                                         <div class="bg-base-100 text-content-light text-xs px-2 py-1 rounded shadow-lg whitespace-nowrap border border-base-300">
-                                            T{{ $data['tier'] }} {{ $itemName }}
+                                            {{ $data['label'] ? $data['label'].' ' : '' }}{{ $data['name'] }}
                                         </div>
                                     </div>
                                 </div>

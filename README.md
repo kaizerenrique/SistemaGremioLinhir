@@ -125,7 +125,10 @@ acepta esa confirmación porque el endpoint solo es accesible con el token del b
 pulsa el botón sin indicar el destinatario, la web resuelve el Discord del personaje fallecido.
 
 La sincronización con Albion se serializa con un lock de caché y reintenta ante respuestas
-`429`/`5xx`; además, un fallo puntual ya no cancela el resto del lote de batallas. Es obligatorio
+`429`/`5xx`; además, un fallo puntual ya no cancela el resto del lote de batallas. El equipo se
+guarda de forma idempotente por evento, rol y slot (con índice único), así que reprocesar una
+batalla no duplica ítems. En el reporte, el set perdido agrupa por ítem real y muestra tier y
+encantamiento (`T6.2`), por lo que las variantes no se suman entre sí. Es obligatorio
 mantener activos el scheduler (`php artisan schedule:run` cada minuto) y un worker de colas
 (`php artisan queue:work`) para que las muertes lleguen al canal de Discord.
 
