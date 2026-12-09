@@ -268,10 +268,21 @@ class IdentityController extends Controller
      */
     public function alliedGuilds(): JsonResponse
     {
-        $guilds = AlliedGuild::where('active', true)
+        $linhirGuildId = config('app.linhir_gremio_id');
+
+        $query = AlliedGuild::where('active', true)
             ->whereNotNull('tag')
-            ->whereNotNull('discord_role_id')
-            ->orderBy('guild_name')
+            ->whereNotNull('discord_role_id');
+
+        // Linhir no es aliado de sí mismo: su fila [LH] no debe exponerse al bot
+        // como rol de otro gremio. Se conservan las filas sin guild_id.
+        if ($linhirGuildId) {
+            $query->where(function ($q) use ($linhirGuildId) {
+                $q->whereNull('guild_id')->orWhere('guild_id', '!=', $linhirGuildId);
+            });
+        }
+
+        $guilds = $query->orderBy('guild_name')
             ->get(['guild_id', 'guild_name', 'tag', 'discord_role_id']);
 
         return response()->json([
@@ -527,7 +538,18 @@ class IdentityController extends Controller
         $hasMember = $personajes->contains(fn($p) => $p->GuildId === $linhirGuildId);
         if ($hasMember) return ['decision' => 'member', 'allied_guild' => null];
 
-        $bestAllied = $personajes->filter(fn($p) => $p->alliedGuild !== null)->sortByDesc('updated_at')->first();
+        // Excluir la fila [LH]: Linhir no es un gremio aliado de sí mismo.
+        $bestAllied = $personajes
+            ->filter(function ($p) use ($linhirGuildId) {
+                if ($p->alliedGuild === null) {
+                    return false;
+                }
+
+                return ! $linhirGuildId || $p->alliedGuild->guild_id !== $linhirGuildId;
+            })
+            ->sortByDesc('updated_at')
+            ->first();
+
         if ($bestAllied && $bestAllied->alliedGuild) {
             $g = $bestAllied->alliedGuild;
             return [

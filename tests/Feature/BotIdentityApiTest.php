@@ -54,6 +54,74 @@ class BotIdentityApiTest extends TestCase
             ->assertJsonPath('guilds.0.guild_id', 'active-guild');
     }
 
+    public function test_allied_guild_endpoint_excludes_linhir_itself(): void
+    {
+        config(['app.linhir_gremio_id' => 'linhir-guild']);
+
+        AlliedGuild::create([
+            'guild_id' => 'linhir-guild',
+            'guild_name' => 'Linhir',
+            'tag' => 'LH',
+            'discord_role_id' => 'role-linhir',
+            'active' => true,
+        ]);
+        AlliedGuild::create([
+            'guild_id' => 'allied-guild',
+            'guild_name' => 'Allied Guild',
+            'tag' => 'AG',
+            'discord_role_id' => 'role-allied',
+            'active' => true,
+        ]);
+
+        $this->getJson('/api/bot/allied-guilds')
+            ->assertOk()
+            ->assertJsonCount(1, 'guilds')
+            ->assertJsonPath('guilds.0.guild_id', 'allied-guild');
+    }
+
+    public function test_linhir_row_is_not_used_as_allied_fallback_decision(): void
+    {
+        Sanctum::actingAs(User::factory()->create(), ['read', 'write']);
+        config(['app.linhir_gremio_id' => 'linhir-guild']);
+
+        $linhirRow = AlliedGuild::create([
+            'guild_id' => 'linhir-guild',
+            'guild_name' => 'Linhir',
+            'tag' => 'LH',
+            'discord_role_id' => 'role-linhir',
+            'active' => true,
+        ]);
+
+        Personaje::create([
+            'Name' => 'Stale Link',
+            'Id_albion' => 'albion-stale',
+            'GuildId' => 'external-guild',
+            'miembro' => false,
+            'allied_guild_id' => $linhirRow->id,
+            'discord_user_id' => 'discord-multi',
+        ]);
+
+        Http::fake([
+            '*' => Http::response([
+                'players' => [[
+                    'id' => 'albion-new-alt',
+                    'name' => 'New Alt',
+                    'guild_id' => 'external-guild',
+                    'guild_name' => 'External Guild',
+                ]],
+            ], 200),
+        ]);
+
+        $this->postJson('/api/bot/register-character', [
+            'character_name' => 'New Alt',
+            'discord_user_id' => 'discord-multi',
+        ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('decision', 'public')
+            ->assertJsonPath('allied_guild', null);
+    }
+
     public function test_members_endpoint_returns_member_and_discord_link_counts(): void
     {
         config(['app.linhir_gremio_id' => 'linhir-guild']);
