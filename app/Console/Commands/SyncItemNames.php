@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Item;
 use App\Services\Albion\AlbionApiClient;
+use App\Services\Albion\ItemMetadata;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
@@ -80,6 +81,8 @@ class SyncItemNames extends Command
         if ($resolved !== null) {
             $this->info("✅ Nombres obtenidos desde la API oficial: {$resolved}");
         }
+
+        $this->info('✅ Metadatos completados: '.$this->backfillMetadata());
 
         if ($missing !== []) {
             $this->line('ℹ️ Ítems sin traducción todavía: '.(count($missing) - (int) $resolved));
@@ -178,5 +181,35 @@ class SyncItemNames extends Command
         }
 
         return $resolved;
+    }
+
+    /**
+     * Completa tier, tipo y encantamiento desde el uniqueName cuando faltan.
+     * Sin esto el reporte muestra "T" sin número en el equipo perdido.
+     */
+    private function backfillMetadata(): int
+    {
+        $updated = 0;
+
+        Item::query()
+            ->where(fn ($query) => $query->whereNull('tier')->orWhereNull('item_type'))
+            ->chunkById(500, function ($items) use (&$updated) {
+                foreach ($items as $item) {
+                    $item->tier ??= ItemMetadata::tier($item->unique_name);
+                    $item->item_type ??= ItemMetadata::itemType($item->unique_name);
+
+                    $enchantment = ItemMetadata::enchantment($item->unique_name);
+                    if ((int) $item->enchantment_level === 0 && $enchantment > 0) {
+                        $item->enchantment_level = $enchantment;
+                    }
+
+                    if ($item->isDirty()) {
+                        $item->save();
+                        $updated++;
+                    }
+                }
+            }, 'unique_name');
+
+        return $updated;
     }
 }

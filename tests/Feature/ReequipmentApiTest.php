@@ -609,6 +609,75 @@ class ReequipmentApiTest extends TestCase
             );
     }
 
+    public function test_battle_sync_keeps_participant_damage_and_ip(): void
+    {
+        Http::fake([
+            '*battles/185001' => Http::response([
+                'id' => 185001,
+                'startTime' => now()->subHour()->toIso8601String(),
+                'endTime' => now()->toIso8601String(),
+                'timeout' => now()->addHour()->toIso8601String(),
+                'totalFame' => 1000,
+                'totalKills' => 1,
+                'alliances' => [],
+                'guilds' => [],
+                'players' => [
+                    'player-x' => [
+                        'name' => 'Player X',
+                        'guildId' => null,
+                        'allianceId' => null,
+                        'kills' => 1,
+                        'deaths' => 0,
+                        'killFame' => 500,
+                    ],
+                ],
+            ]),
+            '*events/battle/185001*' => Http::response([[
+                'EventId' => 185002,
+                'TimeStamp' => now()->toIso8601String(),
+                'Killer' => [
+                    'Id' => 'player-x',
+                    'Name' => 'Player X',
+                    'GuildId' => null,
+                    'AllianceId' => null,
+                    'Equipment' => [],
+                ],
+                'Victim' => [
+                    'Id' => 'player-y',
+                    'Name' => 'Player Y',
+                    'GuildId' => 'linhir-guild',
+                    'AllianceId' => null,
+                    'Equipment' => [],
+                ],
+                'numberOfParticipants' => 2,
+                'groupMemberCount' => 1,
+                'KillArea' => 'Black Zone',
+                'Participants' => [
+                    [
+                        'Id' => 'player-x',
+                        'Name' => 'Player X',
+                        'GuildId' => null,
+                        'AllianceId' => null,
+                        'AverageItemPower' => 1450.5,
+                        'DamageDone' => 98765,
+                        'SupportHealingDone' => 4321,
+                    ],
+                ],
+            ]]),
+        ]);
+
+        (new ProcessBattle(185001))->handle();
+
+        $this->assertDatabaseHas('battle_participants', [
+            'battle_id' => 185001,
+            'player_id' => 'player-x',
+            'average_item_power' => 1450.5,
+            'damage_done' => 98765,
+            'support_healing_done' => 4321,
+            'kills' => 1,
+        ]);
+    }
+
     private function createDeath(
         int $id,
         bool $synced = true,

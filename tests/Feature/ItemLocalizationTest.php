@@ -104,6 +104,29 @@ class ItemLocalizationTest extends TestCase
         $this->artisan('app:sync-item-names')->assertFailed();
     }
 
+    public function test_command_backfills_missing_tier_from_the_unique_name(): void
+    {
+        Http::fake([
+            'raw.githubusercontent.com/*' => Http::response([]),
+        ]);
+
+        $item = Item::create([
+            'unique_name' => 'T6_HEAD_PLATE_SET1@3',
+            'item_type' => null,
+            'tier' => null,
+            'enchantment_level' => 0,
+            'sprite_name' => 'T6_HEAD_PLATE_SET1',
+            'localized_names' => null,
+        ]);
+
+        $this->artisan('app:sync-item-names', ['--api-limit' => 0])->assertSuccessful();
+
+        $item->refresh();
+        $this->assertSame(6, (int) $item->tier);
+        $this->assertSame('Head', $item->item_type);
+        $this->assertSame(3, (int) $item->enchantment_level);
+    }
+
     private function createDeathWithItem(int $eventId, string $itemType): void
     {
         $battle = Battle::create([

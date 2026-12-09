@@ -3,6 +3,7 @@
 namespace App\Services\Albion;
 
 use App\Models\Battle;
+use App\Models\BattleParticipant;
 use App\Models\Item;
 use App\Models\KillEvent;
 use App\Models\KillEventEquipment;
@@ -63,7 +64,45 @@ class KillEventSyncService
             $this->syncEquipment($killEvent->id, 'victim', $victim['Equipment']);
         }
 
+        if ($battleId !== null) {
+            $this->syncParticipants($battleId, $event['Participants'] ?? null);
+        }
+
         return $killEvent;
+    }
+
+    /**
+     * Guarda IP, daño y curación de los participantes del evento.
+     * Es la única fuente de esas métricas en el reporte de batalla.
+     */
+    private function syncParticipants(int $battleId, mixed $participants): void
+    {
+        if (! is_array($participants)) {
+            return;
+        }
+
+        foreach ($participants as $participant) {
+            if (! is_array($participant) || empty($participant['Id'])) {
+                continue;
+            }
+
+            $this->registerParticipantGuild($participant);
+
+            BattleParticipant::updateOrCreate(
+                [
+                    'battle_id' => $battleId,
+                    'player_id' => $participant['Id'],
+                ],
+                [
+                    'player_name' => $participant['Name'] ?? 'Desconocido',
+                    'guild_id' => $participant['GuildId'] ?: null,
+                    'alliance_id' => $participant['AllianceId'] ?: null,
+                    'average_item_power' => $participant['AverageItemPower'] ?? 0,
+                    'damage_done' => $participant['DamageDone'] ?? 0,
+                    'support_healing_done' => $participant['SupportHealingDone'] ?? 0,
+                ]
+            );
+        }
     }
 
     /**
@@ -135,34 +174,13 @@ class KillEventSyncService
             return;
         }
 
-        $tier = preg_match('/^T(\d+)/', $uniqueName, $matches) ? (int) $matches[1] : null;
-        $enchantment = preg_match('/@(\d+)$/', $uniqueName, $matches) ? (int) $matches[1] : 0;
-
         Item::create([
             'unique_name' => $uniqueName,
-            'item_type' => $this->deriveItemType($uniqueName),
-            'tier' => $tier,
-            'enchantment_level' => $enchantment,
+            'item_type' => ItemMetadata::itemType($uniqueName),
+            'tier' => ItemMetadata::tier($uniqueName),
+            'enchantment_level' => ItemMetadata::enchantment($uniqueName),
             'sprite_name' => $uniqueName,
             'last_updated' => now(),
         ]);
-    }
-
-    private function deriveItemType(string $uniqueName): ?string
-    {
-        return match (true) {
-            str_contains($uniqueName, '_HEAD_') => 'Head',
-            str_contains($uniqueName, '_ARMOR_') => 'Armor',
-            str_contains($uniqueName, '_SHOES_') => 'Shoes',
-            str_contains($uniqueName, '_CAPE') => 'Cape',
-            str_contains($uniqueName, '_BAG') => 'Bag',
-            str_contains($uniqueName, '_MOUNT_') => 'Mount',
-            str_contains($uniqueName, 'POTION') => 'Potion',
-            str_contains($uniqueName, '_MEAL_') => 'Food',
-            str_contains($uniqueName, '2H_') => 'MainHand',
-            str_contains($uniqueName, '_MAIN_') => 'MainHand',
-            str_contains($uniqueName, '_OFF_') => 'OffHand',
-            default => null,
-        };
     }
 }
