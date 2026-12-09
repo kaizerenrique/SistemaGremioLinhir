@@ -57,24 +57,37 @@ class SyncBattles extends Command
         }
 
         $battles = $response->json();
-        if (empty($battles)) {
-            $this->warn('No se encontraron batallas.');
+        $battles = is_array($battles) ? $battles : [];
 
-            return Command::SUCCESS;
+        if (empty($battles)) {
+            $this->warn('No se encontraron batallas nuevas en la ventana consultada.');
+        } else {
+            $this->info('📊 Se encontraron '.count($battles).' batallas.');
         }
 
-        $this->info('📊 Se encontraron '.count($battles).' batallas.');
+        // Recupera batallas que quedaron sin sincronizar por fallos anteriores.
+        $candidateIds = collect($battles)
+            ->pluck('id')
+            ->merge(
+                Battle::query()
+                    ->whereNull('events_synced_at')
+                    ->where('start_time', '>=', now()->subDays(3))
+                    ->pluck('id')
+            )
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
 
         $completedIds = Battle::query()
-            ->whereIn('id', collect($battles)->pluck('id'))
+            ->whereIn('id', $candidateIds)
             ->whereNotNull('events_synced_at')
             ->pluck('id')
+            ->map(fn ($id) => (int) $id)
             ->all();
 
         $jobs = [];
-        foreach ($battles as $battle) {
-            $id = $battle['id'];
-            if (! $force && in_array($id, $completedIds)) {
+        foreach ($candidateIds as $id) {
+            if (! $force && in_array($id, $completedIds, true)) {
                 $this->line("⏩ Batalla $id ya está sincronizada, omitiendo (usa --force para reprocesar).");
 
                 continue;
@@ -90,8 +103,8 @@ class SyncBattles extends Command
 
         $this->info('⏳ Encolando '.count($jobs).' trabajos...');
 
-        // Despachar el batch (esto ejecutará los jobs en paralelo)
-        Bus::batch($jobs)->dispatch();
+        // allowFailures evita que un fallo puntual cancele el resto del lote.
+        Bus::batch($jobs)->allowFailures()->dispatch();
 
         $this->info('✅ Los trabajos han sido encolados. Ejecuta "php artisan queue:work" para procesarlos.');
 

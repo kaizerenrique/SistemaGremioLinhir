@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\DB;
 
 class ReequipmentService
 {
+    private const LOOKBACK_DAYS = 14;
+
     public function pendingAnnouncements(int $limit = 50): Collection
     {
         if (! config('app.linhir_gremio_id')) {
@@ -23,8 +25,11 @@ class ReequipmentService
 
         return KillEvent::query()
             ->where('victim_guild_id', config('app.linhir_gremio_id'))
+            ->where('timestamp', '>=', now()->subDays(self::LOOKBACK_DAYS))
             ->whereNull('discord_announced_at')
-            ->whereHas('battle', fn ($query) => $query->whereNotNull('events_synced_at'))
+            ->where(fn ($query) => $query
+                ->whereNull('battle_id')
+                ->orWhereHas('battle', fn ($battleQuery) => $battleQuery->whereNotNull('events_synced_at')))
             ->whereHas('victimEquipment')
             ->with(['battle', 'victimEquipment.item'])
             ->orderBy('timestamp')
@@ -119,6 +124,34 @@ class ReequipmentService
         }
     }
 
+    /**
+     * Resuelve el Discord vinculado al personaje que murió en el evento.
+     */
+    public function victimDiscordIdForEvent(int $eventId): ?string
+    {
+        $event = KillEvent::query()->find($eventId);
+
+        if (! $event) {
+            return null;
+        }
+
+        $character = Personaje::query()
+            ->where('Id_albion', $event->victim_id)
+            ->where('GuildId', config('app.linhir_gremio_id'))
+            ->where('miembro', true)
+            ->with('user.authProviders')
+            ->first();
+
+        if (! $character) {
+            return null;
+        }
+
+        return $character->discord_user_id
+            ?: $character->user?->authProviders()
+                ->where('provider', 'discord')
+                ->value('provider_id');
+    }
+
     public function pendingRequests(): Collection
     {
         return ReequipmentRequest::query()
@@ -146,7 +179,10 @@ class ReequipmentService
 
         return KillEvent::query()
             ->where('victim_guild_id', config('app.linhir_gremio_id'))
-            ->whereHas('battle', fn ($query) => $query->whereNotNull('events_synced_at'))
+            ->where('timestamp', '>=', now()->subDays(self::LOOKBACK_DAYS))
+            ->where(fn ($query) => $query
+                ->whereNull('battle_id')
+                ->orWhereHas('battle', fn ($battleQuery) => $battleQuery->whereNotNull('events_synced_at')))
             ->whereHas('victimEquipment')
             ->whereDoesntHave('reequipmentRequest')
             ->whereHas('victimCharacter', fn ($query) => $query
@@ -248,11 +284,13 @@ class ReequipmentService
     {
         $guildId = config('app.linhir_gremio_id');
 
+        $battleReady = $event->battle_id === null || $event->battle?->events_synced_at !== null;
+
         return is_string($guildId)
             && $guildId !== ''
             && is_string($event->victim_guild_id)
             && $event->victim_guild_id === $guildId
-            && $event->battle?->events_synced_at !== null
+            && $battleReady
             && $event->victimEquipment()->exists();
     }
 

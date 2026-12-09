@@ -61,6 +61,13 @@ Schedule::command('app:sync-battles --range=day --limit=50')
     ->onOneServer()
     ->description('Sincronizar batallas recientes de Linhir');
 
+// Muertes recientes (incluye enfrentamientos que Albion no registra como batalla).
+Schedule::command('app:sync-kill-events --members=130 --hours=12')
+    ->everyThirtyMinutes()
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->description('Sincronizar muertes recientes de Linhir para reequipos');
+
 Schedule::command(SyncDiscordRoles::class)
     ->hourly() // o cada 30 minutos si lo deseas
     ->withoutOverlapping()

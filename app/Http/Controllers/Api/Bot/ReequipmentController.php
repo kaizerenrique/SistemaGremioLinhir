@@ -34,7 +34,9 @@ class ReequipmentController extends Controller
                 'victim_name' => $event->victim_name,
                 'timestamp' => $event->timestamp?->toIso8601String(),
                 'kill_area' => $event->kill_area,
-                'battle_url' => route('battles.show', ['id' => $event->battle_id]),
+                'battle_url' => $event->battle_id
+                    ? route('battles.show', ['id' => $event->battle_id])
+                    : null,
                 'equipment' => $event->victimEquipment->map(fn ($equipment) => [
                     'slot' => $equipment->slot,
                     'item_type' => $equipment->item_type,
@@ -79,11 +81,20 @@ class ReequipmentController extends Controller
             'requested_for_discord_user_id' => 'nullable|string|max:32',
         ]);
 
-        $requestedFor = $validated['requested_for_discord_user_id']
-            ?? $validated['actor_discord_user_id'];
-        $isSelfRequest = $requestedFor === $validated['actor_discord_user_id'];
+        $actorId = $validated['actor_discord_user_id'];
+        $actorIsOfficer = $this->isOfficer($actorId, 'manage_reequipments');
 
-        if (! $isSelfRequest && ! $this->isOfficer($validated['actor_discord_user_id'], 'manage_reequipments')) {
+        $requestedFor = $validated['requested_for_discord_user_id'] ?? null;
+
+        if ($requestedFor === null) {
+            // Si un oficial pulsa el botón sin indicar a quién corresponde,
+            // se resuelve el Discord vinculado al personaje fallecido.
+            $requestedFor = $actorIsOfficer
+                ? ($this->reequipmentService->victimDiscordIdForEvent($validated['event_id']) ?? $actorId)
+                : $actorId;
+        }
+
+        if ($requestedFor !== $actorId && ! $actorIsOfficer) {
             return response()->json(['message' => 'No tienes permiso para solicitar en nombre de otro miembro.'], 403);
         }
 
@@ -91,7 +102,7 @@ class ReequipmentController extends Controller
             $reequipmentRequest = $this->reequipmentService->createRequest(
                 $validated['event_id'],
                 $requestedFor,
-                $validated['actor_discord_user_id']
+                $actorId
             );
         } catch (DomainException $exception) {
             return response()->json(['message' => $exception->getMessage()], 409);

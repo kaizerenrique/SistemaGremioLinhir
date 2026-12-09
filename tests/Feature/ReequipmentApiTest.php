@@ -174,6 +174,25 @@ class ReequipmentApiTest extends TestCase
             ->assertJsonPath('request.requested_by_discord_user_id', 'discord-officer');
     }
 
+    public function test_officer_without_explicit_target_resolves_the_victims_discord(): void
+    {
+        $event = $this->createDeath(1351);
+        $this->createCharacter($event, 'discord-member');
+
+        $officer = User::factory()->create();
+        $officer->givePermissionTo(Permission::findOrCreate('manage_reequipments', 'web'));
+        $this->linkDiscordAccount($officer, 'discord-officer');
+        Sanctum::actingAs($officer, ['read', 'write']);
+
+        $this->postJson('/api/bot/reequipments/requests', [
+            'event_id' => $event->id,
+            'actor_discord_user_id' => 'discord-officer',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('request.requested_for_discord_user_id', 'discord-member')
+            ->assertJsonPath('request.requested_by_discord_user_id', 'discord-officer');
+    }
+
     public function test_member_without_officer_permission_cannot_create_a_request_for_someone_else(): void
     {
         $event = $this->createDeath(1401);
@@ -362,6 +381,156 @@ class ReequipmentApiTest extends TestCase
         $this->assertDatabaseCount('kill_event_equipment', 1);
         $this->assertDatabaseHas('kill_events', ['id' => 170003]);
         $this->assertNotNull(Battle::findOrFail(170002)->events_synced_at);
+    }
+
+    public function test_skirmish_death_without_battle_is_announced(): void
+    {
+        $event = KillEvent::create([
+            'id' => 2001,
+            'battle_id' => null,
+            'timestamp' => now()->subMinutes(10),
+            'killer_id' => 'killer-skirmish',
+            'killer_name' => 'Killer',
+            'victim_id' => 'victim-skirmish',
+            'victim_name' => 'Skirmish Victim',
+            'victim_guild_id' => 'linhir-guild',
+        ]);
+        KillEventEquipment::create([
+            'kill_event_id' => $event->id,
+            'player_role' => 'victim',
+            'slot' => 'Head',
+            'item_type' => 'T6_HEAD_CLOTH_SET1',
+            'count' => 1,
+            'quality' => 1,
+        ]);
+
+        $this->getJson('/api/bot/reequipments/announcements/pending')
+            ->assertOk()
+            ->assertJsonCount(1, 'events')
+            ->assertJsonPath('events.0.event_id', 2001)
+            ->assertJsonPath('events.0.battle_id', null)
+            ->assertJsonPath('events.0.battle_url', null);
+    }
+
+    public function test_deaths_older_than_the_lookback_window_are_not_announced(): void
+    {
+        $event = $this->createDeath(2051);
+        $event->update(['timestamp' => now()->subDays(20)]);
+
+        $this->getJson('/api/bot/reequipments/announcements/pending')
+            ->assertOk()
+            ->assertJsonCount(0, 'events');
+    }
+
+    public function test_battle_sync_recovers_after_rate_limit(): void
+    {
+        $calls = 0;
+
+        Http::fake(function ($request) use (&$calls) {
+            if (str_contains($request->url(), 'battles/180001')) {
+                $calls++;
+
+                if ($calls === 1) {
+                    return Http::response('error code: 1015', 429, ['Retry-After' => '0']);
+                }
+
+                return Http::response([
+                    'id' => 180001,
+                    'startTime' => now()->subHour()->toIso8601String(),
+                    'endTime' => now()->toIso8601String(),
+                    'timeout' => now()->addHour()->toIso8601String(),
+                    'totalFame' => 1000,
+                    'totalKills' => 1,
+                    'alliances' => [],
+                    'guilds' => [],
+                    'players' => [],
+                ]);
+            }
+
+            if (str_contains($request->url(), 'events/battle/180001')) {
+                return Http::response([[
+                    'EventId' => 180002,
+                    'TimeStamp' => now()->toIso8601String(),
+                    'Killer' => [
+                        'Id' => 'killer-id',
+                        'Name' => 'Killer',
+                        'GuildId' => null,
+                        'AllianceId' => null,
+                        'Equipment' => [],
+                    ],
+                    'Victim' => [
+                        'Id' => 'linhir-victim',
+                        'Name' => 'Linhir Victim',
+                        'GuildId' => 'linhir-guild',
+                        'AllianceId' => null,
+                        'Equipment' => [
+                            'Head' => ['Type' => 'T6_HEAD_CLOTH_SET1', 'Count' => 1, 'Quality' => 1],
+                        ],
+                    ],
+                    'numberOfParticipants' => 1,
+                    'groupMemberCount' => 1,
+                    'KillArea' => 'Black Zone',
+                ]]);
+            }
+
+            return Http::response([], 404);
+        });
+
+        (new ProcessBattle(180001))->handle();
+
+        $this->assertSame(2, $calls);
+        $this->assertNotNull(Battle::findOrFail(180001)->events_synced_at);
+        $this->assertDatabaseHas('kill_events', ['id' => 180002, 'battle_id' => 180001]);
+        $this->assertDatabaseHas('items', ['unique_name' => 'T6_HEAD_CLOTH_SET1', 'tier' => 6]);
+    }
+
+    public function test_sync_kill_events_command_captures_skirmishes_without_battle(): void
+    {
+        Personaje::create([
+            'Name' => 'Linhir Victim',
+            'Id_albion' => 'linhir-victim',
+            'GuildId' => 'linhir-guild',
+            'miembro' => true,
+        ]);
+
+        Http::fake([
+            '*players/*/deaths*' => Http::response([[
+                'EventId' => 190001,
+                'TimeStamp' => now()->subMinutes(5)->toIso8601String(),
+                'Killer' => [
+                    'Id' => 'killer-id',
+                    'Name' => 'Killer',
+                    'GuildId' => null,
+                    'AllianceId' => null,
+                    'Equipment' => [],
+                ],
+                'Victim' => [
+                    'Id' => 'linhir-victim',
+                    'Name' => 'Linhir Victim',
+                    'GuildId' => 'linhir-guild',
+                    'AllianceId' => null,
+                    'Equipment' => [
+                        'Head' => ['Type' => 'T6_HEAD_CLOTH_SET1', 'Count' => 1, 'Quality' => 1],
+                    ],
+                ],
+                'BattleId' => null,
+                'numberOfParticipants' => 2,
+                'groupMemberCount' => 1,
+                'KillArea' => 'Red Zone',
+            ]]),
+        ]);
+
+        $this->artisan('app:sync-kill-events', ['--members' => 10])->assertSuccessful();
+
+        $this->assertDatabaseHas('kill_events', [
+            'id' => 190001,
+            'battle_id' => null,
+            'victim_guild_id' => 'linhir-guild',
+        ]);
+        $this->assertDatabaseHas('kill_event_equipment', [
+            'kill_event_id' => 190001,
+            'item_type' => 'T6_HEAD_CLOTH_SET1',
+        ]);
     }
 
     private function createDeath(

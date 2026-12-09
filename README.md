@@ -111,12 +111,20 @@ Antes de habilitar el módulo en producción, ejecuta `php artisan migrate --for
 `php artisan db:seed --class=ConfiguracionUserSeeder --force` para crear las tablas y asignar el
 permiso a los roles existentes.
 
-El bot utiliza autenticación Sanctum Bearer con las abilities `read` y `write`. Las muertes solo se
-ofrecen para reequipo cuando los eventos de la batalla terminaron de sincronizarse, pertenecen al
-gremio configurado en `LINHIR_GREMIO_ID` y tienen equipo de víctima. La solicitud se identifica por
-el ID del evento de Albion y no puede duplicarse. El botón de Discord debe enviar el ID de Discord
-del usuario que lo pulsó; Linhir valida que tenga vinculado al personaje muerto. Solicitar para otra
-persona requiere que el actor tenga `manage_reequipments`.
+El bot utiliza autenticación Sanctum Bearer con las abilities `read` y `write`. Las muertes se
+ofrecen para reequipo cuando pertenecen al gremio configurado en `LINHIR_GREMIO_ID` y tienen equipo
+de víctima. Se detectan tanto las muertes dentro de batallas (`app:sync-battles`) como los
+enfrentamientos que Albion no registra como batalla (`app:sync-kill-events`, que consulta las
+muertes recientes de los miembros en tandas rotativas). La solicitud se identifica por el ID del
+evento de Albion y no puede duplicarse. El botón de Discord debe enviar el ID de Discord del usuario
+que lo pulsó; Linhir valida que tenga vinculado al personaje muerto. Solicitar para otra persona
+requiere que el actor tenga `manage_reequipments`; si un oficial pulsa el botón sin indicar el
+destinatario, la web resuelve automáticamente el Discord del personaje fallecido.
+
+La sincronización con Albion se serializa con un lock de caché y reintenta ante respuestas
+`429`/`5xx`; además, un fallo puntual ya no cancela el resto del lote de batallas. Es obligatorio
+mantener activos el scheduler (`php artisan schedule:run` cada minuto) y un worker de colas
+(`php artisan queue:work`) para que las muertes lleguen al canal de Discord.
 
 | Ability | Método y ruta | Operación |
 | :--- | :--- | :--- |
@@ -195,6 +203,7 @@ El sistema utiliza el programador de tareas de Laravel (`routes/console.php`):
 | :--- | :--- | :--- |
 | `app:integrantes-de-linhir` | Cada hora | Sincroniza miembros y estadísticas de por vida (PVE, PVP, etc.). |
 | `app:sync-battles` | Cada 30 min | Busca y encola nuevas batallas para procesarlas. |
+| `app:sync-kill-events` | Cada 30 min | Detecta muertes recientes de Linhir, incluyendo enfrentamientos sin batalla. |
 | `app:update-especialidades-semanales` | Cada hora | Calcula la ganancia semanal de fama por especialidad. |
 | `app:fama_update` | Cada hora | Actualiza la fama PvE y PvP semanal. |
 | `app:update-gold-price` | Cada hora | Guarda el precio actual del Oro. |

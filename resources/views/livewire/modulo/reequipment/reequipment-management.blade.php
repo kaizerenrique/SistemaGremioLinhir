@@ -39,7 +39,8 @@
                             <td class="px-4 py-4 text-sm text-content-light">
                                 <div class="font-semibold">{{ $request->personaje?->Name ?? $request->killEvent?->victim_name }}</div>
                                 <div class="text-xs text-content-light/70">
-                                    Muerte {{ $request->kill_event_id }} · Batalla {{ $request->killEvent?->battle_id }}
+                                    Muerte {{ $request->kill_event_id }} ·
+                                    {{ $request->killEvent?->battle_id ? 'Batalla '.$request->killEvent->battle_id : 'Enfrentamiento' }}
                                 </div>
                                 <div class="text-xs text-content-light/70">
                                     {{ $request->killEvent?->timestamp?->format('d/m/Y H:i') ?? 'Fecha no disponible' }}
@@ -47,11 +48,13 @@
                                         · {{ $request->killEvent->kill_area }}
                                     @endif
                                 </div>
-                                @if ($request->killEvent)
+                                @if ($request->killEvent?->battle_id)
                                     <a class="mt-1 inline-block text-xs text-primary hover:underline"
                                         href="{{ route('battles.show', ['id' => $request->killEvent->battle_id]) }}">
                                         Ver batalla
                                     </a>
+                                @else
+                                    <div class="mt-1 text-xs text-content-light/60">Enfrentamiento sin batalla registrada</div>
                                 @endif
                                 <div class="mt-1 text-xs text-content-light/70">
                                     Solicitante Discord: {{ $request->requested_by_discord_user_id ?? 'Gestión web' }}
@@ -164,7 +167,8 @@
                             <td class="px-4 py-3 text-sm text-content-light">
                                 <div class="font-semibold">{{ $event->victimCharacter?->Name ?? $event->victim_name }}</div>
                                 <div class="text-xs text-content-light/70">
-                                    {{ $event->timestamp?->format('d/m/Y H:i') }} · Batalla {{ $event->battle_id }}
+                                    {{ $event->timestamp?->format('d/m/Y H:i') }} ·
+                                    {{ $event->battle_id ? 'Batalla '.$event->battle_id : 'Enfrentamiento' }}
                                 </div>
                             </td>
                             <td class="px-4 py-3 text-sm text-content-light">

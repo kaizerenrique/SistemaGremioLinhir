@@ -65,7 +65,8 @@ class Item extends Model
         }
         
         // Si no, intenta formatear el unique_name
-        $name = str_replace('_', ' ', $this->unique_name);
+        $name = preg_replace('/^T\d+_/', '', $this->unique_name);
+        $name = str_replace('_', ' ', $name);
         $name = preg_replace('/@\d+$/', '', $name);
         return trim($name);
     }
