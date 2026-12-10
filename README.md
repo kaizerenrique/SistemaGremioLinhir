@@ -51,7 +51,8 @@ El sistema cuenta con un ecosistema avanzado para analizar el rendimiento en PvP
     *   Avg IP en el intercambio.
     *   Top Asesinos de ambos lados.
     *   "Piñatas" (miembros de Linhir que más mueren) y las víctimas favoritas del enemigo.
-5.  **Envío a Discord**: Cualquier reporte multi-batalla o análisis puede ser enviado automáticamente como un *Embed* formateado a un canal de Discord.
+5.  **Análisis de Guerra de Alianzas (H2H)**: Réplica del análisis anterior a nivel de alianza (por defecto HRL), seleccionando una alianza enemiga. Incluye scoreboard, tops, desglose por gremio de cada alianza (kills, muertes, jugadores y K/D), kills H2H por batalla y filtro opcional para limitar el análisis a un gremio de cualquiera de los dos lados.
+6.  **Envío a Discord**: Cualquier reporte multi-batalla o análisis puede ser enviado automáticamente como un *Embed* formateado a un canal de Discord.
 
 ---
 
@@ -209,6 +210,7 @@ El sistema utiliza el programador de tareas de Laravel (`routes/console.php`):
 | :--- | :--- | :--- |
 | `app:integrantes-de-linhir` | Cada hora | Sincroniza miembros y estadísticas de por vida (PVE, PVP, etc.). |
 | `app:sync-battles` | Cada 30 min | Busca y encola nuevas batallas para procesarlas. |
+| `app:sync-alliance-battles` | Cada 30 min | Busca batallas de todos los gremios de la alianza HRL y las encola. |
 | `app:sync-kill-events` | Cada 30 min | Detecta muertes recientes de Linhir, incluyendo enfrentamientos sin batalla. |
 | `app:sync-item-names` | Diario | Completa los nombres en español de los ítems usados en los reequipos. |
 | `app:update-especialidades-semanales` | Cada hora | Calcula la ganancia semanal de fama por especialidad. |
@@ -227,7 +229,7 @@ El sistema utiliza el programador de tareas de Laravel (`routes/console.php`):
 *   `app/Console/Commands/`: Comandos Artisan para sincronización y automatización.
 *   `app/Jobs/`: Procesamiento en cola (ej. `ProcessBattle` para extraer equipamiento y kills).
 *   `app/Livewire/`: Componentes reactivos.
-    *   `Modulo/Battles/`: Batallas, Multi-Batalla, Análisis de Guerra.
+    *   `Modulo/Battles/`: Batallas, Multi-Batalla, Análisis de Guerra y Análisis de Alianzas.
     *   `Modulo/Admin/`: Dashboards y gestión de Discord/Usuarios.
     *   `Modulo/Banco/`: Cuentas y retiros.
     *   `Modulo/Ctas/`: Composiciones, creación y gestión de actividades.

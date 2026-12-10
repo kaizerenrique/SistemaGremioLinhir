@@ -61,6 +61,14 @@ Schedule::command('app:sync-battles --range=day --limit=50')
     ->onOneServer()
     ->description('Sincronizar batallas recientes de Linhir');
 
+// Sincroniza las batallas de todos los gremios de la alianza HRL (desfasado 5 min
+// del comando de Linhir para evitar que ambos encolen la misma batalla).
+Schedule::command('app:sync-alliance-battles --range=day --limit=50')
+    ->cron('5,35 * * * *')
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->description('Sincronizar batallas de todos los gremios de HRL');
+
 // Muertes recientes (incluye enfrentamientos que Albion no registra como batalla).
 Schedule::command('app:sync-kill-events --members=130 --hours=12')
     ->everyThirtyMinutes()

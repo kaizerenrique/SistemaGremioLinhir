@@ -76,6 +76,10 @@ Route::middleware([
         Route::get('/battles/war-analysis', fn () => view('paginas.war-analysis'))
             ->name('battles.war-analysis');
 
+        // Análisis de Guerra por Alianza
+        Route::get('/battles/alliance-war-analysis', fn () => view('paginas.alliance-war-analysis'))
+            ->name('battles.alliance-war-analysis');
+
         Route::get('/battles/multi', function () {
             return view('paginas.battle-multi', [
                 'ids' => (string) request()->query('ids', ''),

@@ -107,6 +107,8 @@
                                             href="{{ route('battles.index') }}">{{ __('Batallas') }}</x-dropdown-link>
                                         <x-dropdown-link
                                             href="{{ route('battles.war-analysis') }}">{{ __('Análisis de Guerra') }}</x-dropdown-link>
+                                        <x-dropdown-link
+                                            href="{{ route('battles.alliance-war-analysis') }}">{{ __('Análisis de Alianzas') }}</x-dropdown-link>
                                     @endcan                                    
                                 </div>
                             </div>
@@ -424,6 +426,9 @@
                                 </x-responsive-nav-link>
                                 <x-responsive-nav-link href="{{ route('battles.war-analysis') }}" :active="request()->routeIs('battles.*')">
                                     {{ __('Análisis de Guerra') }}
+                                </x-responsive-nav-link>
+                                <x-responsive-nav-link href="{{ route('battles.alliance-war-analysis') }}" :active="request()->routeIs('battles.*')">
+                                    {{ __('Análisis de Alianzas') }}
                                 </x-responsive-nav-link>
                             @endcan
                         </div>
