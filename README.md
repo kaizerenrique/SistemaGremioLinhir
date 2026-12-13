@@ -105,8 +105,10 @@ consultas); no es necesario volver a vincular la cuenta de Discord.
 ### ⚔️ API y módulo de reequipos
 
 El módulo web `/admin/reequipos` permite revisar solicitudes por muerte, aprobar o rechazar con motivo,
-confirmar la entrega de equipo y consultar el historial de acciones. El permiso `manage_reequipments`
-se asigna a Administrador, Oficial y Sub-Oficial.
+confirmar la entrega de equipo y consultar el historial de acciones. Incluye una ficha de estadísticas
+(totales por estado y muertes sin solicitud) y búsqueda por nombre con paginación independiente para
+solicitudes y muertes elegibles. El permiso `manage_reequipments` se asigna a Administrador, Oficial
+y Sub-Oficial.
 
 Antes de habilitar el módulo en producción, ejecuta `php artisan migrate --force` y
 `php artisan db:seed --class=ConfiguracionUserSeeder --force` para crear las tablas y asignar el

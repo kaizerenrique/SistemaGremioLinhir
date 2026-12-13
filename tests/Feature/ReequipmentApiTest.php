@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Jobs\ProcessBattle;
+use App\Livewire\Modulo\Reequipment\ReequipmentManagement;
 use App\Models\AuthProvider;
 use App\Models\Battle;
 use App\Models\Guild;
@@ -18,6 +19,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
+use Livewire\Livewire;
 use RuntimeException;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
@@ -292,6 +294,122 @@ class ReequipmentApiTest extends TestCase
             ->assertSee('Player 1901')
             ->assertSee('Entregada')
             ->assertSee('Gestión de reequipos');
+    }
+
+    public function test_requests_can_be_searched_by_member_name_with_independent_pagination(): void
+    {
+        $officer = $this->reequipmentOfficer();
+
+        foreach (range(1960, 1976) as $id) {
+            $event = $this->createDeath($id);
+            $character = $this->createCharacter($event, 'discord-member-'.$id);
+            ReequipmentRequest::create([
+                'kill_event_id' => $event->id,
+                'requested_for_discord_user_id' => 'discord-member-'.$id,
+                'personaje_id' => $character->id,
+                'status' => 'pending',
+            ]);
+        }
+
+        $component = Livewire::actingAs($officer)->test(ReequipmentManagement::class);
+
+        $this->assertCount(15, $component->viewData('requests')->items());
+
+        $component->call('gotoPage', 2, 'requestsPage');
+        $this->assertCount(2, $component->viewData('requests')->items());
+
+        $component->set('requestSearch', '1973')
+            ->assertSee('Player 1973')
+            ->assertDontSee('Player 1972');
+
+        $this->assertCount(1, $component->viewData('requests')->items());
+        $this->assertSame(1, $component->viewData('requests')->currentPage());
+    }
+
+    public function test_eligible_deaths_can_be_searched_by_name_with_independent_pagination(): void
+    {
+        $officer = $this->reequipmentOfficer();
+
+        foreach (range(1980, 1996) as $id) {
+            $event = $this->createDeath($id);
+            $this->createCharacter($event, 'discord-member-'.$id);
+        }
+
+        $component = Livewire::actingAs($officer)->test(ReequipmentManagement::class);
+
+        $this->assertCount(15, $component->viewData('eligibleDeaths')->items());
+
+        $component->call('gotoPage', 2, 'deathsPage');
+        $this->assertCount(2, $component->viewData('eligibleDeaths')->items());
+
+        $component->set('deathSearch', '1991')
+            ->assertSee('Player 1991')
+            ->assertDontSee('Player 1990');
+
+        $this->assertCount(1, $component->viewData('eligibleDeaths')->items());
+    }
+
+    public function test_management_page_shows_request_statistics(): void
+    {
+        $officer = $this->reequipmentOfficer();
+
+        $statuses = ['pending', 'pending', 'approved', 'delivered', 'delivered', 'delivered', 'rejected'];
+
+        foreach ($statuses as $index => $status) {
+            $event = $this->createDeath(3000 + $index);
+            $character = $this->createCharacter($event, 'discord-stat-'.$index);
+            ReequipmentRequest::create([
+                'kill_event_id' => $event->id,
+                'requested_for_discord_user_id' => 'discord-stat-'.$index,
+                'personaje_id' => $character->id,
+                'status' => $status,
+            ]);
+        }
+
+        $pendingDeath = $this->createDeath(3020);
+        $this->createCharacter($pendingDeath, 'discord-stat-pending-death');
+
+        $component = Livewire::actingAs($officer)->test(ReequipmentManagement::class);
+
+        $stats = $component->viewData('stats');
+        $this->assertSame(2, $stats['pending']);
+        $this->assertSame(1, $stats['approved']);
+        $this->assertSame(3, $stats['delivered']);
+        $this->assertSame(1, $stats['rejected']);
+        $this->assertSame(7, $stats['total']);
+        $this->assertSame(1, $stats['pending_deaths']);
+
+        $component->assertSee('Solicitudes pendientes')
+            ->assertSee('Muertes sin solicitud');
+    }
+
+    public function test_management_requests_pagination_is_independent_from_deaths_pagination(): void
+    {
+        $officer = $this->reequipmentOfficer();
+
+        foreach (range(3100, 3115) as $id) {
+            $event = $this->createDeath($id);
+            $character = $this->createCharacter($event, 'discord-page-'.$id);
+            ReequipmentRequest::create([
+                'kill_event_id' => $event->id,
+                'requested_for_discord_user_id' => 'discord-page-'.$id,
+                'personaje_id' => $character->id,
+                'status' => 'pending',
+            ]);
+        }
+
+        foreach (range(3120, 3135) as $id) {
+            $event = $this->createDeath($id);
+            $this->createCharacter($event, 'discord-death-page-'.$id);
+        }
+
+        $component = Livewire::actingAs($officer)->test(ReequipmentManagement::class)
+            ->assertSee("gotoPage(2, 'requestsPage')", false)
+            ->assertSee("gotoPage(2, 'deathsPage')", false);
+
+        $component->call('gotoPage', 2, 'requestsPage')
+            ->assertSet('paginators.requestsPage', 2)
+            ->assertSet('paginators.deathsPage', 1);
     }
 
     public function test_incomplete_event_pages_are_not_marked_synced(): void
@@ -800,6 +918,14 @@ class ReequipmentApiTest extends TestCase
 
         $this->assertSame(1185.33, (float) $victim->average_item_power);
         $this->assertSame('Victim Z', $victim->player_name);
+    }
+
+    private function reequipmentOfficer(): User
+    {
+        $officer = User::factory()->create();
+        $officer->givePermissionTo(Permission::findOrCreate('manage_reequipments', 'web'));
+
+        return $officer;
     }
 
     private function createDeath(

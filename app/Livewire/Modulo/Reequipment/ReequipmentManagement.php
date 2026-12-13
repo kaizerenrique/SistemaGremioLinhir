@@ -18,6 +18,10 @@ class ReequipmentManagement extends Component
 
     public string $statusFilter = 'all';
 
+    public string $requestSearch = '';
+
+    public string $deathSearch = '';
+
     public array $notes = [];
 
     public function mount(): void
@@ -27,7 +31,17 @@ class ReequipmentManagement extends Component
 
     public function updatedStatusFilter(): void
     {
-        $this->resetPage();
+        $this->resetPage('requestsPage');
+    }
+
+    public function updatedRequestSearch(): void
+    {
+        $this->resetPage('requestsPage');
+    }
+
+    public function updatedDeathSearch(): void
+    {
+        $this->resetPage('deathsPage');
     }
 
     public function createForVictim(int $eventId): void
@@ -141,8 +155,12 @@ class ReequipmentManagement extends Component
         $service = app(ReequipmentService::class);
 
         return view('livewire.modulo.reequipment.reequipment-management', [
-            'requests' => $service->allRequests($this->statusFilter === 'all' ? null : $this->statusFilter),
-            'eligibleDeaths' => $service->eligibleDeaths(),
+            'requests' => $service->allRequests(
+                $this->statusFilter === 'all' ? null : $this->statusFilter,
+                $this->requestSearch
+            ),
+            'eligibleDeaths' => $service->eligibleDeaths($this->deathSearch),
+            'stats' => $service->stats(),
             'guildConfigured' => (bool) config('app.linhir_gremio_id'),
         ]);
     }

@@ -1,20 +1,60 @@
 <div class="space-y-8">
+    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <button type="button" wire:click="$set('statusFilter', 'pending')"
+            class="rounded-lg border border-warning/40 bg-base-300 p-4 text-left shadow-sm transition {{ $statusFilter === 'pending' ? 'ring-2 ring-primary' : '' }}">
+            <p class="text-xs uppercase tracking-wider text-content-light/60">Solicitudes pendientes</p>
+            <p class="mt-1 text-3xl font-bold text-warning">{{ $stats['pending'] }}</p>
+            <p class="text-xs text-content-light/60">de {{ $stats['total'] }} solicitudes · requieren revisión</p>
+        </button>
+
+        <button type="button" wire:click="$set('statusFilter', 'approved')"
+            class="rounded-lg border border-primary/30 bg-base-300 p-4 text-left shadow-sm transition {{ $statusFilter === 'approved' ? 'ring-2 ring-primary' : '' }}">
+            <p class="text-xs uppercase tracking-wider text-content-light/60">Aprobadas por entregar</p>
+            <p class="mt-1 text-3xl font-bold text-info">{{ $stats['approved'] }}</p>
+            <p class="text-xs text-content-light/60">En espera de entrega</p>
+        </button>
+
+        <button type="button" wire:click="$set('statusFilter', 'delivered')"
+            class="rounded-lg border border-success/30 bg-base-300 p-4 text-left shadow-sm transition {{ $statusFilter === 'delivered' ? 'ring-2 ring-primary' : '' }}">
+            <p class="text-xs uppercase tracking-wider text-content-light/60">Entregadas</p>
+            <p class="mt-1 text-3xl font-bold text-success">{{ $stats['delivered'] }}</p>
+            <p class="text-xs text-content-light/60">Con entrega confirmada</p>
+        </button>
+
+        <button type="button" wire:click="$set('statusFilter', 'rejected')"
+            class="rounded-lg border border-error/30 bg-base-300 p-4 text-left shadow-sm transition {{ $statusFilter === 'rejected' ? 'ring-2 ring-primary' : '' }}">
+            <p class="text-xs uppercase tracking-wider text-content-light/60">Rechazadas</p>
+            <p class="mt-1 text-3xl font-bold text-error">{{ $stats['rejected'] }}</p>
+            <p class="text-xs text-content-light/60">Solicitudes descartadas</p>
+        </button>
+
+        <div class="rounded-lg border border-accent/30 bg-base-300 p-4 shadow-sm">
+            <p class="text-xs uppercase tracking-wider text-content-light/60">Muertes sin solicitud</p>
+            <p class="mt-1 text-3xl font-bold text-primary">{{ $stats['pending_deaths'] }}</p>
+            <p class="text-xs text-content-light/60">Elegibles para registrar</p>
+        </div>
+    </section>
+
     <section class="space-y-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h2 class="text-2xl font-bold text-content-accent">Solicitudes de reequipo</h2>
                 <p class="text-sm text-content-light/70">Revisa las pérdidas registradas y confirma las entregas.</p>
             </div>
-            <label class="flex items-center gap-2 text-sm text-content-light">
-                Estado
-                <select wire:model.live="statusFilter" class="rounded-md border-base-300 bg-base-200 text-content-light">
-                    <option value="pending">Pendientes</option>
-                    <option value="approved">Aprobadas</option>
-                    <option value="rejected">Rechazadas</option>
-                    <option value="delivered">Entregadas</option>
-                    <option value="all">Todas</option>
-                </select>
-            </label>
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <x-input type="search" wire:model.live.debounce.400ms="requestSearch"
+                    placeholder="Buscar por miembro..." class="w-64" />
+                <label class="flex items-center gap-2 text-sm text-content-light">
+                    Estado
+                    <select wire:model.live="statusFilter" class="rounded-md border-base-300 bg-base-200 text-content-light">
+                        <option value="pending">Pendientes</option>
+                        <option value="approved">Aprobadas</option>
+                        <option value="rejected">Rechazadas</option>
+                        <option value="delivered">Entregadas</option>
+                        <option value="all">Todas</option>
+                    </select>
+                </label>
+            </div>
         </div>
 
         @if (! $guildConfigured)
@@ -137,20 +177,24 @@
                     @empty
                         <tr>
                             <td colspan="4" class="px-4 py-8 text-center text-sm text-content-light/70">
-                                No hay solicitudes para este filtro.
+                                No hay solicitudes que coincidan con los filtros aplicados.
                             </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-        <div>{{ $requests->links('vendor.pagination.tailwind') }}</div>
+        <div>{{ $requests->links('vendor.pagination.tailwind', ['pageName' => 'requestsPage']) }}</div>
     </section>
 
     <section class="space-y-4">
-        <div>
-            <h2 class="text-xl font-bold text-content-accent">Muertes vinculadas sin solicitud</h2>
-            <p class="text-sm text-content-light/70">Permite registrar una solicitud en nombre del miembro desde la web.</p>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h2 class="text-xl font-bold text-content-accent">Muertes vinculadas sin solicitud</h2>
+                <p class="text-sm text-content-light/70">Permite registrar una solicitud en nombre del miembro desde la web.</p>
+            </div>
+            <x-input type="search" wire:model.live.debounce.400ms="deathSearch"
+                placeholder="Buscar miembro por nombre..." class="w-64" />
         </div>
         <div class="overflow-x-auto rounded-lg border border-base-300 bg-base-300">
             <table class="w-full min-w-[760px]">
@@ -192,5 +236,6 @@
                 </tbody>
             </table>
         </div>
+        <div>{{ $eligibleDeaths->links('vendor.pagination.tailwind', ['pageName' => 'deathsPage']) }}</div>
     </section>
 </div>

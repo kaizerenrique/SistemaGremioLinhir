@@ -8,6 +8,7 @@ use App\Models\ReequipmentRequest;
 use App\Models\ReequipmentRequestEvent;
 use App\Models\User;
 use DomainException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -176,41 +177,55 @@ class ReequipmentService
             ->get();
     }
 
-    public function allRequests(?string $status = null): LengthAwarePaginator
+    public function allRequests(?string $status = null, ?string $search = null): LengthAwarePaginator
     {
+        $search = $this->normalizeSearch($search);
+
         return ReequipmentRequest::query()
             ->when($status, fn ($query) => $query->where('status', $status))
+            ->when($search, fn ($query) => $query->where(function ($query) use ($search) {
+                $query->whereHas('personaje', fn ($characterQuery) => $characterQuery
+                    ->where('Name', 'like', "%{$search}%"))
+                    ->orWhereHas('killEvent', fn ($eventQuery) => $eventQuery
+                        ->where('victim_name', 'like', "%{$search}%"));
+            }))
             ->with(['killEvent.battle', 'killEvent.victimEquipment.item', 'personaje', 'events'])
             ->latest()
-            ->paginate(15);
+            ->paginate(15, ['*'], 'requestsPage');
     }
 
-    public function eligibleDeaths(int $limit = 20): Collection
+    public function eligibleDeaths(?string $search = null): LengthAwarePaginator
     {
-        if (! config('app.linhir_gremio_id')) {
-            return new Collection;
-        }
+        $query = config('app.linhir_gremio_id')
+            ? $this->eligibleDeathsQuery($search)
+            : KillEvent::query()->whereRaw('1 = 0');
 
-        return KillEvent::query()
-            ->where('victim_guild_id', config('app.linhir_gremio_id'))
-            ->where('timestamp', '>=', now()->subDays(self::LOOKBACK_DAYS))
-            ->where(fn ($query) => $query
-                ->whereNull('battle_id')
-                ->orWhereHas('battle', fn ($battleQuery) => $battleQuery->whereNotNull('events_synced_at')))
-            ->whereHas('victimEquipment')
-            ->whereDoesntHave('reequipmentRequest')
-            ->whereHas('victimCharacter', fn ($query) => $query
-                ->where('GuildId', config('app.linhir_gremio_id'))
-                ->where('miembro', true)
-                ->where(function ($characterQuery) {
-                    $characterQuery->whereNotNull('discord_user_id')
-                        ->orWhereHas('user.authProviders', fn ($providerQuery) => $providerQuery
-                            ->where('provider', 'discord'));
-                }))
+        return $query
             ->with(['battle', 'victimEquipment.item', 'victimCharacter.user.authProviders'])
             ->latest('timestamp')
-            ->limit($limit)
-            ->get();
+            ->paginate(15, ['*'], 'deathsPage');
+    }
+
+    /**
+     * Totales usados por la ficha de estadísticas de la gestión de reequipos.
+     */
+    public function stats(): array
+    {
+        $counts = ReequipmentRequest::query()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        return [
+            'pending' => (int) ($counts['pending'] ?? 0),
+            'approved' => (int) ($counts['approved'] ?? 0),
+            'delivered' => (int) ($counts['delivered'] ?? 0),
+            'rejected' => (int) ($counts['rejected'] ?? 0),
+            'total' => (int) $counts->sum(),
+            'pending_deaths' => config('app.linhir_gremio_id')
+                ? $this->eligibleDeathsQuery()->count()
+                : 0,
+        ];
     }
 
     public function approve(
@@ -292,6 +307,39 @@ class ReequipmentService
 
             return $request->refresh();
         });
+    }
+
+    private function eligibleDeathsQuery(?string $search = null): Builder
+    {
+        $search = $this->normalizeSearch($search);
+
+        return KillEvent::query()
+            ->where('victim_guild_id', config('app.linhir_gremio_id'))
+            ->where('timestamp', '>=', now()->subDays(self::LOOKBACK_DAYS))
+            ->where(fn ($query) => $query
+                ->whereNull('battle_id')
+                ->orWhereHas('battle', fn ($battleQuery) => $battleQuery->whereNotNull('events_synced_at')))
+            ->whereHas('victimEquipment')
+            ->whereDoesntHave('reequipmentRequest')
+            ->whereHas('victimCharacter', fn ($query) => $query
+                ->where('GuildId', config('app.linhir_gremio_id'))
+                ->where('miembro', true)
+                ->where(function ($characterQuery) {
+                    $characterQuery->whereNotNull('discord_user_id')
+                        ->orWhereHas('user.authProviders', fn ($providerQuery) => $providerQuery
+                            ->where('provider', 'discord'));
+                }))
+            ->when($search, fn ($query) => $query->where(fn ($query) => $query
+                ->where('victim_name', 'like', "%{$search}%")
+                ->orWhereHas('victimCharacter', fn ($characterQuery) => $characterQuery
+                    ->where('Name', 'like', "%{$search}%"))));
+    }
+
+    private function normalizeSearch(?string $search): ?string
+    {
+        $search = trim((string) $search);
+
+        return $search === '' ? null : $search;
     }
 
     private function isEligible(KillEvent $event): bool
