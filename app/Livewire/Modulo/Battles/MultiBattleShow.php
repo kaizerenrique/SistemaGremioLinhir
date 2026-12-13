@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Modulo\Battles;
 
+use App\Livewire\Modulo\Battles\Concerns\RequestsReequipments;
 use App\Models\Battle;
 use App\Models\BattleParticipant;
 use App\Models\KillEvent;
@@ -14,6 +15,7 @@ use Livewire\WithPagination;
 
 class MultiBattleShow extends Component
 {
+    use RequestsReequipments;
     use WithPagination;
 
     public string|array $ids = [];
@@ -71,10 +73,10 @@ class MultiBattleShow extends Component
         }
 
         $this->calculateTotals();
-        $this->loadLinhirLosses();
+        $this->refreshLinhirLosses();
     }
 
-    private function loadLinhirLosses(): void
+    protected function refreshLinhirLosses(): void
     {
         $losses = app(LinhirLossesService::class)->forBattles($this->ids);
 
@@ -85,6 +87,8 @@ class MultiBattleShow extends Component
             'linhir_members' => $losses['totals']['members'],
             'linhir_battles' => $losses['totals']['battles_with_losses'],
         ]);
+
+        $this->decorateLinhirLosses();
     }
 
     private function calculateTotals(): void

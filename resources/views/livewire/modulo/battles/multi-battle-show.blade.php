@@ -212,6 +212,19 @@
             </span>
         </div>
 
+        @if($reequipmentMessage)
+            <div class="mb-3 flex items-center justify-between gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">
+                <span>{{ $reequipmentMessage }}</span>
+                <button wire:click="$set('reequipmentMessage', null)" class="text-success/60 hover:text-success">✕</button>
+            </div>
+        @endif
+        @if($reequipmentError)
+            <div class="mb-3 flex items-center justify-between gap-2 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">
+                <span>{{ $reequipmentError }}</span>
+                <button wire:click="$set('reequipmentError', null)" class="text-error/60 hover:text-error">✕</button>
+            </div>
+        @endif
+
         @if(empty($linhirLosses))
             <div class="text-center text-content-light/60 py-6">
                 <p class="text-sm">Ningún miembro de Linhir perdió equipo en las batallas seleccionadas.</p>
@@ -236,32 +249,10 @@
                             </span>
                         </div>
 
-                        <div class="flex flex-wrap gap-2">
-                            @forelse($loss['items'] as $data)
-                                <div class="relative group">
-                                    <div class="w-12 h-12 bg-base-300 rounded border border-base-300 flex items-center justify-center p-1">
-                                        @if($data['image'])
-                                            <img src="{{ $data['image'] }}" alt="{{ $data['name'] }}" class="w-full h-full object-contain">
-                                        @else
-                                            <span class="text-[10px] text-center leading-tight">{{ $data['name'] }}</span>
-                                        @endif
-                                    </div>
-
-                                    @if($data['count'] > 1)
-                                        <span class="absolute -top-1 -right-1 bg-primary text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shadow">
-                                            x{{ $data['count'] }}
-                                        </span>
-                                    @endif
-
-                                    <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block z-10">
-                                        <div class="bg-base-100 text-content-light text-xs px-2 py-1 rounded shadow-lg whitespace-nowrap border border-base-300">
-                                            {{ $data['label'] ? $data['label'].' ' : '' }}{{ $data['name'] }}
-                                        </div>
-                                    </div>
-                                </div>
-                            @empty
-                                <span class="text-xs text-content-light/60">Sin equipo registrado.</span>
-                            @endforelse
+                        <div class="space-y-3">
+                            @foreach($loss['deaths_detail'] as $death)
+                                @include('livewire.modulo.battles.partials.linhir-death', ['death' => $death])
+                            @endforeach
                         </div>
                     </div>
                 @endforeach

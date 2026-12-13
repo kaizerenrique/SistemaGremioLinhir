@@ -5,7 +5,9 @@ namespace App\Services\Battles;
 use App\Models\Item;
 use App\Models\KillEvent;
 use App\Models\KillEventEquipment;
+use App\Models\Personaje;
 use App\Services\Albion\ItemMetadata;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Calcula las muertes y el equipo perdido por miembros de Linhir en una o
@@ -41,19 +43,27 @@ class LinhirLossesService
 
         $deaths = $this->deathSummary($battleIds, $guildId);
         $equipment = $this->equipmentSummary($battleIds, $guildId);
+        $deathEvents = $this->deathEvents($battleIds, $guildId);
+        $discordByVictim = $this->discordIdsByVictim($deaths, $guildId);
 
         $catalog = Item::query()
             ->whereIn('unique_name', $equipment->pluck('item_type')->unique()->all())
             ->get()
             ->keyBy('unique_name');
 
-        $players = $deaths->map(function ($death) use ($equipment, $catalog) {
+        $players = $deaths->map(function ($death) use ($equipment, $catalog, $deathEvents, $discordByVictim) {
             return [
                 'victim_id' => $death->victim_id,
                 'name' => $death->victim_name,
                 'deaths' => (int) $death->deaths,
                 'battles' => $this->parseBattles($death->battles),
                 'items' => $this->itemsForPlayer($death->victim_id, $equipment, $catalog),
+                'deaths_detail' => $this->deathDetails(
+                    $death->victim_id,
+                    $deathEvents,
+                    $catalog,
+                    $discordByVictim[$death->victim_id] ?? null
+                ),
             ];
         })->values()->all();
 
@@ -110,6 +120,80 @@ class LinhirLossesService
     }
 
     /**
+     * @param  array<int, int>  $battleIds
+     */
+    private function deathEvents(array $battleIds, string $guildId): Collection
+    {
+        return KillEvent::query()
+            ->whereIn('battle_id', $battleIds)
+            ->where('victim_guild_id', $guildId)
+            ->with(['victimEquipment.item', 'reequipmentRequest'])
+            ->orderBy('timestamp')
+            ->get();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function discordIdsByVictim(Collection $deaths, string $guildId): array
+    {
+        $victimIds = $deaths->pluck('victim_id')->filter()->unique()->values()->all();
+
+        if ($victimIds === []) {
+            return [];
+        }
+
+        return Personaje::query()
+            ->whereIn('Id_albion', $victimIds)
+            ->where('GuildId', $guildId)
+            ->where('miembro', true)
+            ->with(['user.authProviders'])
+            ->get()
+            ->mapWithKeys(function (Personaje $character) {
+                $discordId = $character->discord_user_id
+                    ?: $character->user?->authProviders
+                        ->firstWhere('provider', 'discord')?->provider_id;
+
+                return [$character->Id_albion => $discordId];
+            })
+            ->filter()
+            ->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function deathDetails(mixed $victimId, Collection $events, $catalog, ?string $discordId): array
+    {
+        return $events
+            ->where('victim_id', $victimId)
+            ->map(function (KillEvent $event) use ($catalog, $discordId) {
+                $items = $event->victimEquipment
+                    ->map(fn ($equipment) => $this->mapEquipmentItem(
+                        $equipment->item_type,
+                        (int) $equipment->count,
+                        $catalog
+                    ))
+                    ->all();
+
+                return [
+                    'event_id' => (int) $event->id,
+                    'battle_id' => $event->battle_id !== null ? (int) $event->battle_id : null,
+                    'timestamp' => $event->timestamp?->toIso8601String(),
+                    'timestamp_label' => $event->timestamp?->format('d/m/Y H:i'),
+                    'kill_area' => $event->kill_area,
+                    'request_status' => $event->reequipmentRequest?->status,
+                    'discord_user_id' => $discordId,
+                    'is_linked' => $discordId !== null,
+                    'has_equipment' => $event->victimEquipment->isNotEmpty(),
+                    'items' => $this->sortItems($items),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     private function itemsForPlayer(mixed $victimId, $equipment, $catalog): array
@@ -117,23 +201,40 @@ class LinhirLossesService
         $items = [];
 
         foreach ($equipment->where('victim_id', $victimId) as $row) {
-            $item = $catalog->get($row->item_type);
-            $type = $item?->item_type ?? ItemMetadata::itemType($row->item_type);
-            $tier = $item?->tier;
-            $enchantment = (int) ($item?->enchantment_level ?? 0);
-
-            $items[] = [
-                'item_type' => $row->item_type,
-                'name' => $item?->display_name ?? $row->item_type,
-                'label' => ($tier !== null ? 'T'.$tier : '')
-                    .($enchantment > 0 ? '.'.$enchantment : ''),
-                'count' => (int) $row->total,
-                'image' => $item?->image_url,
-                'tier' => $tier,
-                'type' => $type,
-            ];
+            $items[] = $this->mapEquipmentItem($row->item_type, (int) $row->total, $catalog);
         }
 
+        return $this->sortItems($items);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function mapEquipmentItem(string $itemType, int $count, $catalog): array
+    {
+        $item = $catalog->get($itemType);
+        $type = $item?->item_type ?? ItemMetadata::itemType($itemType);
+        $tier = $item?->tier;
+        $enchantment = (int) ($item?->enchantment_level ?? 0);
+
+        return [
+            'item_type' => $itemType,
+            'name' => $item?->display_name ?? $itemType,
+            'label' => ($tier !== null ? 'T'.$tier : '')
+                .($enchantment > 0 ? '.'.$enchantment : ''),
+            'count' => $count,
+            'image' => $item?->image_url,
+            'tier' => $tier,
+            'type' => $type,
+        ];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array<int, array<string, mixed>>
+     */
+    private function sortItems(array $items): array
+    {
         usort($items, fn (array $a, array $b) => [$this->typeOrder($a['type']), $a['name']]
             <=> [$this->typeOrder($b['type']), $b['name']]);
 

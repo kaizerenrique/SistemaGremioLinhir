@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Modulo\Battles;
 
+use App\Livewire\Modulo\Battles\Concerns\RequestsReequipments;
 use App\Models\Battle;
 use App\Models\KillEvent;
 use App\Services\Battles\LinhirLossesService;
@@ -10,6 +11,8 @@ use Livewire\Component;
 
 class BattleShow extends Component
 {
+    use RequestsReequipments;
+
     public $battleId;
 
     public $battle;
@@ -74,8 +77,15 @@ class BattleShow extends Component
             ->get();
 
         // Equipo perdido por miembros de Linhir (lógica compartida con el reporte multi).
+        $this->refreshLinhirLosses();
+    }
+
+    protected function refreshLinhirLosses(): void
+    {
         $this->linhirLosses = app(LinhirLossesService::class)
             ->forBattles([(int) $this->battleId])['players'];
+
+        $this->decorateLinhirLosses();
     }
 
     public function render()

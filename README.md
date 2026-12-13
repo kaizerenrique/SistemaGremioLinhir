@@ -44,8 +44,8 @@
 El sistema cuenta con un ecosistema avanzado para analizar el rendimiento en PvP:
 
 1.  **Listado de Batallas y Detalle**: Análisis de kills, daño, curación y desglose por gremio/alianza.
-2.  **Equipamiento Perdido (Gear Loss Tracker)**: Extrae de los `KillEvents` qué ítems exactos perdió cada miembro de Linhir en una batalla, agrupándolos con sus íconos y cantidades (Tier y Encantamiento).
-3.  **Reporte Multi-Batalla (Campañas)**: Selección manual de múltiples reportes para concatenarlos. Deduplica jugadores (por su `player_id`), sumando sus kills y muertes a lo largo de varios días o sesiones, calculando bajas-únicas vs muertes-evento. Incluye el bloque *Equipamiento Perdido por Linhir* concatenado por miembro, con los ítems agrupados por ítem real y su tier/encantamiento.
+2.  **Equipamiento Perdido (Gear Loss Tracker)**: Extrae de los `KillEvents` qué ítems exactos perdió cada miembro de Linhir en una batalla, agrupándolos con sus íconos y cantidades (Tier y Encantamiento). Cada muerte muestra su propio botón *Solicitud de reequipos*, que registra la solicitud para ese `KillEvent` sin salir del reporte.
+3.  **Reporte Multi-Batalla (Campañas)**: Selección manual de múltiples reportes para concatenarlos. Deduplica jugadores (por su `player_id`), sumando sus kills y muertes a lo largo de varios días o sesiones, calculando bajas-únicas vs muertes-evento. Incluye el bloque *Equipamiento Perdido por Linhir* concatenado por miembro, con los ítems de cada muerte y su propio botón *Solicitud de reequipos*.
 4.  **Análisis de Guerra H2H (Head-to-Head)**: Panel para seleccionar un rango de fechas y un gremio enemigo. Cruza los `KillEvents` para determinar:
     *   Kills de Linhir vs Kills del Enemigo.
     *   Avg IP en el intercambio.
@@ -107,8 +107,10 @@ consultas); no es necesario volver a vincular la cuenta de Discord.
 El módulo web `/admin/reequipos` permite revisar solicitudes por muerte, aprobar o rechazar con motivo,
 confirmar la entrega de equipo y consultar el historial de acciones. Incluye una ficha de estadísticas
 (totales por estado y muertes sin solicitud) y búsqueda por nombre con paginación independiente para
-solicitudes y muertes elegibles. El permiso `manage_reequipments` se asigna a Administrador, Oficial
-y Sub-Oficial.
+solicitudes y muertes elegibles. Las solicitudes también pueden registrarse desde el reporte de batalla
+o el reporte multi-batalla: cada muerte de Linhir muestra su propio botón *Solicitud de reequipos*,
+disponible para oficiales o para el miembro vinculado a esa muerte. El permiso `manage_reequipments`
+se asigna a Administrador, Oficial y Sub-Oficial.
 
 Antes de habilitar el módulo en producción, ejecuta `php artisan migrate --force` y
 `php artisan db:seed --class=ConfiguracionUserSeeder --force` para crear las tablas y asignar el
