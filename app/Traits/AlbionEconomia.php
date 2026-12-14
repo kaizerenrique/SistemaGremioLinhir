@@ -16,20 +16,26 @@ trait AlbionEconomia
 
     public function consultarvalordeloro()
     {
-        $url = 'https://old.west.albion-online-data.com/api/v2/stats/Gold?count=1';
-        
+        $url = 'https://api.albionkit.com/v1/market/gold?region=west&count=1';
+
         try {
             $response = Http::get($url);
-            
+
             if ($response->successful()) {
                 $oroData = $response->json();
-                
-                if (empty($oroData)) {
+
+                if (!empty($oroData['error'])) {
+                    throw new \Exception("La API devolvió un error: " . (is_string($oroData['error']) ? $oroData['error'] : json_encode($oroData['error'])));
+                }
+
+                $ultimoDato = $oroData['data'][0] ?? null;
+
+                if (empty($ultimoDato)) {
                     throw new \Exception("La API devolvió datos vacíos");
                 }
-                
-                $precioOro = $oroData[0]['price'] ?? null;
-                $timestampAPI = $oroData[0]['timestamp'] ?? null;
+
+                $precioOro = $ultimoDato['price'] ?? null;
+                $timestampAPI = $ultimoDato['timestamp'] ?? null;
                 
                 if (!$precioOro || !$timestampAPI) {
                     throw new \Exception("Datos incompletos en la respuesta de la API");
