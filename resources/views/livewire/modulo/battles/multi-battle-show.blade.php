@@ -209,6 +209,9 @@
                 {{ $totals['linhir_deaths'] ?? 0 }} muertes ·
                 {{ $totals['linhir_members'] ?? 0 }} miembros ·
                 {{ $totals['linhir_battles'] ?? 0 }} sesiones con bajas
+                @if (! empty($linhirTotals['estimated_value']))
+                    · {{ number_format($linhirTotals['estimated_value'], 0, ',', '.') }} silver estimados
+                @endif
             </span>
         </div>
 
@@ -236,6 +239,11 @@
                         <div class="flex justify-between items-start gap-2 mb-2">
                             <div>
                                 <span class="font-bold text-content-light text-lg">{{ $loss['name'] }}</span>
+                                @if (! empty($loss['estimated_value']))
+                                    <div class="text-xs text-content-light/60">
+                                        Valor estimado: {{ number_format($loss['estimated_value'], 0, ',', '.') }} silver
+                                    </div>
+                                @endif
                                 <div class="text-xs text-content-light/60 mt-1">
                                     @foreach($loss['battles'] as $battleId)
                                         <a href="{{ route('battles.show', $battleId) }}" class="text-primary hover:underline">

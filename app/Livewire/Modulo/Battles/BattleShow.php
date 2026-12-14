@@ -23,6 +23,8 @@ class BattleShow extends Component
 
     public $linhirLosses = []; // Propiedad correcta
 
+    public array $linhirTotals = [];
+
     public $topKills = null;
 
     public $topHeals = null;
@@ -82,8 +84,10 @@ class BattleShow extends Component
 
     protected function refreshLinhirLosses(): void
     {
-        $this->linhirLosses = app(LinhirLossesService::class)
-            ->forBattles([(int) $this->battleId])['players'];
+        $losses = app(LinhirLossesService::class)->forBattles([(int) $this->battleId]);
+
+        $this->linhirLosses = $losses['players'];
+        $this->linhirTotals = $losses['totals'];
 
         $this->decorateLinhirLosses();
     }

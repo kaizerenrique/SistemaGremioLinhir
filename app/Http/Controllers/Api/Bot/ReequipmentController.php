@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\KillEvent;
 use App\Services\Reequipment\ReequipmentAccess;
 use App\Services\Reequipment\ReequipmentService;
+use App\Services\Reequipment\ReequipmentValuationService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,6 +16,7 @@ class ReequipmentController extends Controller
     public function __construct(
         private ReequipmentService $reequipmentService,
         private ReequipmentAccess $reequipmentAccess,
+        private ReequipmentValuationService $valuationService,
     ) {}
 
     public function pendingAnnouncements(): JsonResponse
@@ -24,6 +26,7 @@ class ReequipmentController extends Controller
         }
 
         $events = $this->reequipmentService->pendingAnnouncements();
+        $valuations = $this->valuationService->forEvents($events);
 
         return response()->json([
             'success' => true,
@@ -38,14 +41,8 @@ class ReequipmentController extends Controller
                 'battle_url' => $event->battle_id
                     ? route('battles.show', ['id' => $event->battle_id])
                     : null,
-                'equipment' => $event->victimEquipment->map(fn ($equipment) => [
-                    'slot' => $equipment->slot,
-                    'item_type' => $equipment->item_type,
-                    'name' => $equipment->item?->display_name ?? $equipment->item_type,
-                    'count' => $equipment->count,
-                    'quality' => $equipment->quality,
-                    'image_url' => $equipment->item?->image_url,
-                ])->values(),
+                'estimated_value' => $this->valuationPayload($valuations[$event->id] ?? null),
+                'equipment' => $this->equipmentPayload($event, $valuations[$event->id] ?? null),
             ])->values(),
         ]);
     }
@@ -141,9 +138,18 @@ class ReequipmentController extends Controller
             return response()->json(['message' => 'No tienes permiso para revisar solicitudes de reequipo.'], 403);
         }
 
+        $requests = $this->reequipmentService->pendingRequests();
+        $valuations = $this->valuationService->forEvents($requests->pluck('killEvent')->filter());
+
         return response()->json([
             'success' => true,
-            'requests' => $this->reequipmentService->pendingRequests(),
+            'requests' => $requests,
+            'valuations' => $requests
+                ->mapWithKeys(fn ($item) => [
+                    $item->id => $this->valuationPayload($valuations[$item->kill_event_id] ?? null),
+                ])
+                ->filter()
+                ->all(),
         ]);
     }
 
@@ -223,6 +229,53 @@ class ReequipmentController extends Controller
         }
 
         return response()->json(['success' => true, 'request' => $updated]);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $valuation
+     * @return array<int, array<string, mixed>>
+     */
+    private function equipmentPayload(KillEvent $event, ?array $valuation): array
+    {
+        $priceLookup = collect($valuation['items'] ?? [])
+            ->keyBy(fn ($item) => $item['item_type'].'|'.$item['quality']);
+
+        return $event->victimEquipment->map(function ($equipment) use ($priceLookup) {
+            $price = $priceLookup->get($equipment->item_type.'|'.max(1, (int) $equipment->quality));
+
+            return [
+                'slot' => $equipment->slot,
+                'item_type' => $equipment->item_type,
+                'name' => $equipment->item?->display_name ?? $equipment->item_type,
+                'count' => $equipment->count,
+                'quality' => $equipment->quality,
+                'image_url' => $equipment->item?->image_url,
+                'unit_price' => $price['unit_price'] ?? null,
+                'line_total' => $price['line_total'] ?? null,
+                'price_source' => $price['source'] ?? null,
+            ];
+        })->values()->all();
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $valuation
+     * @return array<string, mixed>|null
+     */
+    private function valuationPayload(?array $valuation): ?array
+    {
+        if (! $valuation || $valuation['total'] === null) {
+            return null;
+        }
+
+        return [
+            'total' => $valuation['total'],
+            'currency' => $valuation['currency'],
+            'method' => $valuation['method'],
+            'basis' => $valuation['basis'],
+            'confidence' => $valuation['confidence'],
+            'priced_items' => $valuation['priced_items'],
+            'unpriced_items' => $valuation['unpriced_items'],
+        ];
     }
 
     private function isOfficer(Request $request, string $discordUserId, string $flag): bool

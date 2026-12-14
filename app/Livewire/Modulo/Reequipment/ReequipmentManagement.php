@@ -7,6 +7,7 @@ use App\Models\KillEvent;
 use App\Models\Personaje;
 use App\Services\Reequipment\ReequipmentAccess;
 use App\Services\Reequipment\ReequipmentService;
+use App\Services\Reequipment\ReequipmentValuationService;
 use DomainException;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
@@ -154,13 +155,22 @@ class ReequipmentManagement extends Component
     {
         $service = app(ReequipmentService::class);
 
+        $requests = $service->allRequests(
+            $this->statusFilter === 'all' ? null : $this->statusFilter,
+            $this->requestSearch
+        );
+        $eligibleDeaths = $service->eligibleDeaths($this->deathSearch);
+
+        $events = collect($requests->items())
+            ->map(fn ($request) => $request->killEvent)
+            ->merge($eligibleDeaths->items())
+            ->filter();
+
         return view('livewire.modulo.reequipment.reequipment-management', [
-            'requests' => $service->allRequests(
-                $this->statusFilter === 'all' ? null : $this->statusFilter,
-                $this->requestSearch
-            ),
-            'eligibleDeaths' => $service->eligibleDeaths($this->deathSearch),
+            'requests' => $requests,
+            'eligibleDeaths' => $eligibleDeaths,
             'stats' => $service->stats(),
+            'valuations' => app(ReequipmentValuationService::class)->forEvents($events),
             'guildConfigured' => (bool) config('app.linhir_gremio_id'),
         ]);
     }

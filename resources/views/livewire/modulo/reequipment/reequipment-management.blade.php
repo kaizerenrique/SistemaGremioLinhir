@@ -108,6 +108,7 @@
                                         <li class="text-content-light/60">Sin equipo registrado</li>
                                     @endforelse
                                 </ul>
+                                <x-market-valuation :valuation="$valuations[$request->kill_event_id] ?? null" />
                             </td>
                             <td class="px-4 py-4 text-sm text-content-light">
                                 <span @class([
@@ -217,6 +218,7 @@
                             </td>
                             <td class="px-4 py-3 text-sm text-content-light">
                                 {{ $event->victimEquipment->map(fn ($item) => ($item->count.' × '.($item->item?->display_name ?? $item->item_type)))->join(', ') }}
+                                <x-market-valuation :valuation="$valuations[$event->id] ?? null" />
                             </td>
                             <td class="px-4 py-3 text-right">
                                 <button wire:click="createForVictim({{ $event->id }})"

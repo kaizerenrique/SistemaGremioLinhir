@@ -61,5 +61,10 @@ return [
         'blog_id' => env('BLOGGER_BLOG_ID'),        
     ],
 
+    'albionkit' => [
+        'base_url' => env('ALBIONKIT_BASE_URL', 'https://api.albionkit.com/v1'),
+        'region' => env('ALBIONKIT_REGION', 'west'),
+        'pricing_enabled' => (bool) env('ALBIONKIT_PRICING_ENABLED', true),
+    ],
 
 ];

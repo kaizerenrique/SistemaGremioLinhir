@@ -75,4 +75,8 @@
             @endif
         </div>
     </div>
+
+    @if (! empty($death['valuation']['total']))
+        <x-market-valuation :valuation="$death['valuation']" :label="'Valor estimado del set'" compact class="mt-2" />
+    @endif
 </div>

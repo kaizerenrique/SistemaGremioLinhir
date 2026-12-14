@@ -13,6 +13,7 @@ use App\Models\KillEventEquipment;
 use App\Models\Personaje;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
@@ -64,6 +65,43 @@ class MultiBattleReportTest extends TestCase
             ->assertSee('#910001')
             ->assertSee('#910002')
             ->assertDontSee('Other Victim');
+    }
+
+    public function test_concatenated_report_shows_the_estimated_value_of_lost_sets(): void
+    {
+        config(['services.albionkit.pricing_enabled' => true]);
+
+        $this->createBattle(960001);
+        $this->createBattle(960002);
+
+        $item = $this->createItem('T6_HEAD_PLATE_SET1@3');
+        $this->createDeath(960101, 960001, 'player-one', 'Player One', 'linhir-guild', $item);
+        $this->createDeath(960102, 960002, 'player-one', 'Player One', 'linhir-guild', $item);
+
+        $this->fakeItemPrice($item->unique_name, ['Lymhurst' => 100000, 'Martlock' => 120000]);
+
+        Livewire::test(MultiBattleShow::class, ['ids' => '960001,960002'])
+            ->assertSet('linhirTotals.estimated_value', 220000)
+            ->assertSee('220.000 silver estimados')
+            ->assertSee('Valor estimado: 220.000 silver')
+            ->assertSee('Valor estimado del set: 110.000 silver');
+    }
+
+    public function test_single_battle_report_shows_the_estimated_value_of_the_lost_set(): void
+    {
+        config(['services.albionkit.pricing_enabled' => true]);
+
+        $this->createBattle(970001);
+
+        $item = $this->createItem('T6_HEAD_PLATE_SET1@3');
+        $this->createDeath(970101, 970001, 'player-one', 'Player One', 'linhir-guild', $item);
+
+        $this->fakeItemPrice($item->unique_name, ['Lymhurst' => 100000, 'Martlock' => 120000]);
+
+        Livewire::test(BattleShow::class, ['id' => 970001])
+            ->assertSet('linhirTotals.estimated_value', 110000)
+            ->assertSee('Valor estimado: 110.000 silver')
+            ->assertSee('Valor estimado del set: 110.000 silver');
     }
 
     public function test_concatenated_report_without_linhir_deaths_shows_empty_state(): void
@@ -199,6 +237,31 @@ class MultiBattleReportTest extends TestCase
         ]);
         $this->assertDatabaseMissing('reequipment_requests', [
             'kill_event_id' => 950102,
+        ]);
+    }
+
+    private function fakeItemPrice(string $itemType, array $cityPrices): void
+    {
+        $rows = collect($cityPrices)->map(fn (int $price, string $city) => [
+            'item_id' => $itemType,
+            'city' => $city,
+            'quality' => 2,
+            'sell_price_min' => $price,
+            'sell_price_min_date' => '2026-12-14T06:00:00',
+            'sell_price_max' => $price,
+            'sell_price_max_date' => '2026-12-14T06:00:00',
+            'buy_price_min' => 0,
+            'buy_price_min_date' => '0001-01-01T00:00:00',
+            'buy_price_max' => 0,
+            'buy_price_max_date' => '0001-01-01T00:00:00',
+        ])->values()->all();
+
+        Http::fake([
+            'api.albionkit.com/*' => Http::response([
+                'data' => $rows,
+                'meta' => ['timestamp' => now()->toIso8601String()],
+                'error' => null,
+            ]),
         ]);
     }
 

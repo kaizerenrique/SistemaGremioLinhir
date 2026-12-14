@@ -243,7 +243,12 @@
     <div class="bg-base-300 p-4 rounded-lg border border-base-300 mb-8">
         <div class="flex justify-between items-center mb-4 border-b border-primary/20 pb-2">
             <h3 class="text-xl font-semibold text-content-accent">🛡️ Equipamiento Perdido por Linhir</h3>
-            <span class="text-xs text-content-light/50">Total de muertes: {{ collect($linhirLosses)->sum('deaths') }}</span>
+            <span class="text-xs text-content-light/50">
+                Total de muertes: {{ collect($linhirLosses)->sum('deaths') }}
+                @if (! empty($linhirTotals['estimated_value']))
+                    · Valor estimado: {{ number_format($linhirTotals['estimated_value'], 0, ',', '.') }} silver
+                @endif
+            </span>
         </div>
 
         @if($reequipmentMessage)
@@ -270,9 +275,16 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 @foreach($linhirLosses as $loss)
                     <div class="bg-base-200/50 rounded-lg border border-base-300 p-4">
-                        <div class="flex justify-between items-center mb-3">
-                            <span class="font-bold text-content-light text-lg">{{ $loss['name'] }}</span>
-                            <span class="bg-error/20 text-error px-2 py-1 rounded text-xs font-bold">
+                        <div class="flex justify-between items-start gap-2 mb-3">
+                            <div>
+                                <span class="font-bold text-content-light text-lg">{{ $loss['name'] }}</span>
+                                @if (! empty($loss['estimated_value']))
+                                    <div class="text-xs text-content-light/60">
+                                        Valor estimado: {{ number_format($loss['estimated_value'], 0, ',', '.') }} silver
+                                    </div>
+                                @endif
+                            </div>
+                            <span class="bg-error/20 text-error px-2 py-1 rounded text-xs font-bold whitespace-nowrap">
                                 {{ $loss['deaths'] }} {{ $loss['deaths'] === 1 ? 'muerte' : 'muertes' }}
                             </span>
                         </div>
