@@ -23,6 +23,9 @@ Route::get('/calculadora-de-cultivos', fn () => view('calculadoradesemillas'))
 Route::get('/calculadora-de-cocina', fn () => view('calculadoradecocina'))
     ->name('calculadoradecocina');
 
+Route::get('/calculadora-de-crianza', fn () => view('calculadoradecrianza'))
+    ->name('calculadoradecrianza');
+
 Route::get('/auth/redirect', [SocialiteAuthController::class, 'redirect'])->name('auth.redirect');
 Route::get('/auth/callback', [SocialiteAuthController::class, 'callback'])->name('auth.callback');
 

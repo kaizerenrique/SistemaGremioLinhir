@@ -189,6 +189,11 @@ propiedades, edificios y cofres inactivos y solo incluyen miembros del `LINHIR_G
 *   El cálculo esperado de semillas retornadas no se redondea antes de valorarlo: si sobran semillas se venden y pagan impuesto; si faltan, se compran. El resumen muestra el profit total y el profit estimado por día.
 *   La lógica vive en `app/Services/Farming/CropCalculator.php` y los datos de cultivos/reglas en `config/farming.php`, reutilizables para futuros sistemas de cálculo (animales, monturas, cocina, etc.).
 
+### 🐔 Calculadora de Crianza
+*   Calcula el profit diario de la granja de animales (T3–T8: gallina, cabra, ganso, carnero, cerdo y vaca) con los tres modelos de la hoja "Calculadora de Crianza V2.1": criar y vender los adultos, descuartizar el adulto para vender la carne y recolectar productos (huevos y leche; el cerdo no produce).
+*   Considera las parcelas (1–16 con 9 animales cada una), Premium (impuesto 6.5 % vs. 10.5 %), uso de foco (probabilidad de cría nueva), bono de ciudad (unidades de carne y de producto), tipo de venta y la tarifa de estación que descuenta la carnicería.
+*   Los precios se escriben a mano o se traen del mercado con el botón "Actualizar precios". La lógica vive en `app/Services/Farming/AnimalCalculator.php` y los datos en `config/crianza.php`.
+
 ---
 
 ## 🛠️ Tecnologías Utilizadas

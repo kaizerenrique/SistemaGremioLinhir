@@ -38,6 +38,7 @@
                          x-transition:leave-end="opacity-0 scale-95">
                         <a href="{{ route('calculadoradesemillas') }}" class="block px-4 py-2 text-sm text-content-light hover:bg-base-300">De cultivos</a>
                         <a href="{{ route('calculadoradecocina') }}" class="block px-4 py-2 text-sm text-content-light hover:bg-base-300">De cocina</a>
+                        <a href="{{ route('calculadoradecrianza') }}" class="block px-4 py-2 text-sm text-content-light hover:bg-base-300">De crianza</a>
                     </div>
                 </div>
             </div>
@@ -98,6 +99,7 @@
                     <div x-show="calculatorOpen" class="ml-4 mt-2 space-y-1">
                         <a href="{{ route('calculadoradesemillas') }}" class="block px-3 py-2 text-content-light hover:text-content-accent">De cultivos</a>
                         <a href="{{ route('calculadoradecocina') }}" class="block px-3 py-2 text-content-light hover:text-content-accent">De cocina</a>
+                        <a href="{{ route('calculadoradecrianza') }}" class="block px-3 py-2 text-content-light hover:text-content-accent">De crianza</a>
                     </div>
                 </div>
                 
