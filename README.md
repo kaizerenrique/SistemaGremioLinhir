@@ -185,7 +185,9 @@ propiedades, edificios y cofres inactivos y solo incluyen miembros del `LINHIR_G
 *   Integración con la API de Google Blogger. Los artículos se renderizan en la web con la paleta de colores de Linhir y caché inteligente para optimizar el rendimiento.
 
 ### 🧮 Calculadora de Cultivos
-*   Herramienta interactiva para calcular el retorno de inversión (profit) de cultivos según premium, foco, bonificaciones de ciudad y precios de mercado.
+*   Herramienta interactiva para calcular la ganancia de cultivos y hierbas (T1–T8) por cosecha. Considera el rendimiento por semilla según Premium (9 vs. 4.5) y su tiempo de crecimiento (22 h vs. 44 h), el uso de foco, el bono de ciudad de la isla (+10% solo para los cultivos favorecidos) y el tipo de venta (orden de venta con tasa de 2.5% o venta directa).
+*   El cálculo esperado de semillas retornadas no se redondea antes de valorarlo: si sobran semillas se venden y pagan impuesto; si faltan, se compran. El resumen muestra el profit total y el profit estimado por día.
+*   La lógica vive en `app/Services/Farming/CropCalculator.php` y los datos de cultivos/reglas en `config/farming.php`, reutilizables para futuros sistemas de cálculo (animales, monturas, cocina, etc.).
 
 ---
 
@@ -238,7 +240,7 @@ El sistema utiliza el programador de tareas de Laravel (`routes/console.php`):
     *   `Modulo/Banco/`: Cuentas y retiros.
     *   `Modulo/Ctas/`: Composiciones, creación y gestión de actividades.
 *   `app/Models/`: Modelos Eloquent (Battle, KillEvent, Personaje, Cta, etc.).
-*   `app/Services/`: Lógica de negocio (Discord, GuildBank, Tasks, CtaEmbedBuilder).
+*   `app/Services/`: Lógica de negocio (Discord, GuildBank, Tasks, CtaEmbedBuilder, Farming).
 *   `app/Traits/`: Integraciones con APIs (Albion, Discord).
 
 ---

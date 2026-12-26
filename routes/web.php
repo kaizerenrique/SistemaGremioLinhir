@@ -20,6 +20,9 @@ Route::get('/', fn () => view('welcome'))->name('welcome');
 Route::get('/calculadora-de-cultivos', fn () => view('calculadoradesemillas'))
     ->name('calculadoradesemillas');
 
+Route::get('/calculadora-de-cocina', fn () => view('calculadoradecocina'))
+    ->name('calculadoradecocina');
+
 Route::get('/auth/redirect', [SocialiteAuthController::class, 'redirect'])->name('auth.redirect');
 Route::get('/auth/callback', [SocialiteAuthController::class, 'callback'])->name('auth.callback');
 
