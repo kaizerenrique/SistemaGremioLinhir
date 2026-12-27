@@ -95,7 +95,10 @@ class CreateCta extends Component
         $compositionActiva = $this->composition_id ? Composition::with('weapons')->find($this->composition_id) : null;
         $compositionActiva?->setRelation('weapons', $compositionActiva->uniqueActiveWeapons());
 
-        $personajes = Personaje::where('miembro', true)->whereNotNull('discord_user_id')->orderBy('Name')->get(['id', 'Name', 'discord_user_id']);
+        $personajes = Personaje::asignablesCta()->with('alliedGuild')
+            ->orderByDesc('miembro')
+            ->orderBy('Name')
+            ->get(['id', 'Name', 'discord_user_id', 'miembro', 'allied_guild_id']);
         $search = trim($this->search);
         $personajesFiltrados = $search === '' ? $personajes : $personajes->filter(fn($p) => stripos($p->Name, $search) !== false)->values();
 
@@ -173,7 +176,7 @@ class CreateCta extends Component
             return;
         }
 
-        $personajes = Personaje::whereIn('id', $personajeIds)->where('miembro', true)->whereNotNull('discord_user_id')->get()->keyBy('id');
+        $personajes = Personaje::asignablesCta()->whereIn('id', $personajeIds)->get()->keyBy('id');
         if ($personajes->count() !== count(array_unique($personajeIds))) {
             $this->addError('assignments', 'Alguno de los personajes seleccionados no está disponible.');
             return;

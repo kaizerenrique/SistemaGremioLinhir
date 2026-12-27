@@ -23,6 +23,61 @@ class Personaje extends Model
         'miembro' => 'boolean',
     ];
 
+    /**
+     * Personajes que pueden ocupar un rol en una CTA: miembros de Linhir y
+     * aliados registrados. En ambos casos se exige el Discord vinculado
+     * porque cta_participants lo necesita como identificador único.
+     *
+     * Linhir también figura en allied_guilds, así que descartamos esa fila
+     * para no listar como aliados a quienes ya no son del gremio.
+     */
+    public function scopeAsignablesCta($query)
+    {
+        $linhirGuildId = (string) config('app.linhir_gremio_id');
+
+        return $query
+            ->whereNotNull('discord_user_id')
+            ->where(function ($q) use ($linhirGuildId) {
+                $q->where('miembro', true)
+                    ->orWhere(function ($aliado) use ($linhirGuildId) {
+                        $aliado->where('miembro', false)
+                            ->whereHas('alliedGuild', function ($gremio) use ($linhirGuildId) {
+                                $gremio->where('guild_id', '!=', $linhirGuildId);
+                            });
+                    });
+            });
+    }
+
+    public function esAsignableCta(): bool
+    {
+        if (empty($this->discord_user_id)) {
+            return false;
+        }
+
+        if ($this->miembro) {
+            return true;
+        }
+
+        return $this->alliedGuild !== null
+            && (string) $this->alliedGuild->guild_id !== (string) config('app.linhir_gremio_id');
+    }
+
+    /** Etiqueta para distinguir miembros de Linhir y aliados en las CTAs. */
+    public function getGremioCtaAttribute(): ?string
+    {
+        if ($this->miembro) {
+            return 'Linhir';
+        }
+
+        $aliado = $this->alliedGuild;
+
+        if (! $aliado) {
+            return null;
+        }
+
+        return $aliado->tag ?: $aliado->guild_name;
+    }
+
     public function user(){
         return $this->belongsTo(User::class);
     }

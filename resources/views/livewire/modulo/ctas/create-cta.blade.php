@@ -154,7 +154,7 @@
                                         <option value="{{ $asignado->id }}">{{ $asignado->Name }}</option>
                                     @endif
                                     @foreach ($personajesFiltrados as $p)
-                                        <option value="{{ $p->id }}">{{ $p->Name }}</option>
+                                        <option value="{{ $p->id }}">{{ $p->Name }}{{ $p->gremio_cta && ! $p->miembro ? ' · ' . $p->gremio_cta : '' }}</option>
                                     @endforeach
                                 </select>
                             </div>

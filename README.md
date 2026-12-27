@@ -34,7 +34,7 @@
 *   **🤖 Integración Total con Discord**: Envío de reportes de batalla, gestión de roles automáticos (Oficial/Miembro), notificaciones de blog, estado del servidor y alertas de cumpleaños a través de Webhooks y la API del Bot.
 *   **🔄 Sincronización Automática (Albion API)**: Consumo de la API de `gameinfo.albiononline.com` para actualizar miembros, batallas, precio del oro, y estadísticas de por vida (PVE, PVP, Recolección, Crafteo).
 *   **🏆 Sistema de Puntos y Tareas**: Los oficiales pueden crear tareas. Los usuarios las completan, envían evidencias y los oficiales las aprueban. Todo se refleja en un ranking de puntos.
-*   **🎯 Gestión de CTAs (Call to Action)**: Creación de actividades desde la web o el bot, asignación de armas específicas por composición (con soporte para emojis de Discord), y publicación automática con botones interactivos en Discord.
+*   **🎯 Gestión de CTAs (Call to Action)**: Creación de actividades desde la web o el bot, asignación de armas específicas por composición (con soporte para emojis de Discord), y publicación automática con botones interactivos en Discord. Desde la web se puede asignar tanto a miembros de Linhir como a personajes aliados registrados (con Discord vinculado); la lista muestra la etiqueta del gremio para distinguirlos.
 *   **🏦 Módulo Bancario**: Lleva el control del ledger del gremio (ingresos/egresos), el saldo personal de cada miembro y gestiona las solicitudes de retiro de los mismos.
 
 ---

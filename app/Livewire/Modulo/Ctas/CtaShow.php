@@ -51,21 +51,24 @@ class CtaShow extends Component
         $this->cta = Cta::with([
             'composition.weapons',
             'participants.weapon',
-            'participants.personaje',
+            'participants.personaje.alliedGuild',
         ])->find($this->ctaId);
     }
 
     public function render()
     {
-        // Personajes para el modal de asignación
+        // Personajes para el modal de asignación (miembros de Linhir y aliados)
         $search = trim($this->searchPersonaje);
-        $query  = Personaje::where('miembro', true)->whereNotNull('discord_user_id');
+        $query  = Personaje::asignablesCta()->with('alliedGuild');
 
         if ($search !== '') {
             $query->where('Name', 'like', "%{$search}%");
         }
 
-        $personajesFiltrados = $query->orderBy('Name')->get(['id', 'Name', 'discord_user_id']);
+        $personajesFiltrados = $query
+            ->orderByDesc('miembro')
+            ->orderBy('Name')
+            ->get(['id', 'Name', 'discord_user_id', 'miembro', 'allied_guild_id']);
 
         return view('livewire.modulo.ctas.cta-show', [
             'cta'                 => $this->cta,

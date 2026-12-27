@@ -236,9 +236,9 @@ class CtaService
         return DB::transaction(function () use ($cta, $weaponId, $personajeId, $performedBy) {
             $personaje = Personaje::findOrFail($personajeId);
 
-            if (!$personaje->miembro || empty($personaje->discord_user_id)) {
+            if (!$personaje->esAsignableCta()) {
                 throw ValidationException::withMessages([
-                    'personaje' => 'El personaje no es miembro activo con Discord vinculado.',
+                    'personaje' => 'El personaje no es miembro de Linhir ni aliado registrado con Discord vinculado.',
                 ]);
             }
 

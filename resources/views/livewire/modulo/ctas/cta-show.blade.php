@@ -185,6 +185,11 @@
                                 <td class="px-4 py-3 text-sm">{{ $p->user_name }}</td>
                                 <td class="px-4 py-3 text-sm text-content-light/80">
                                     {{ $p->personaje?->Name ?? '—' }}
+                                    @if($p->personaje?->gremio_cta && ! $p->personaje->miembro)
+                                        <span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-base-200 text-content-light/70">
+                                            {{ $p->personaje->gremio_cta }}
+                                        </span>
+                                    @endif
                                 </td>
                                 <td class="px-4 py-3 text-sm">
                                     @if($p->weapon)
@@ -305,6 +310,11 @@
                                 wire:target="assignPersonaje"
                                 class="w-full text-left px-3 py-2 hover:bg-primary/10 transition border-b border-base-200 last:border-0 disabled:opacity-50">
                             <span class="text-content-light text-sm">{{ $p->Name }}</span>
+                            @if($p->gremio_cta)
+                                <span class="ml-2 text-xs px-1.5 py-0.5 rounded {{ $p->miembro ? 'bg-primary/20 text-primary' : 'bg-base-200 text-content-light/70' }}">
+                                    {{ $p->gremio_cta }}
+                                </span>
+                            @endif
                         </button>
                     @empty
                         <p class="p-4 text-center text-content-light/60 text-sm">
